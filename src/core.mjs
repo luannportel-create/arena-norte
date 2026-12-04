@@ -11,7 +11,7 @@ export const STATE = [
 // Competições nacionais/regionais. regional=true mostra todos os jogos;
 // nas demais, só jogos com ao menos um clube do Norte.
 export const NATIONAL = [
-  ['Copa Verde', true], ['Serie A', false], ['Serie B', false], ['Serie C', false],
+  ['Copa Verde', true], ['Copa Norte', true], ['Serie A', false], ['Serie B', false], ['Serie C', false],
   ['Serie D', false], ['Copa Do Brasil', false],
 ];
 
