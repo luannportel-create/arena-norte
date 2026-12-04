@@ -20,7 +20,12 @@ const MSG = {
   api: 'A API de dados recusou a consulta (limite do plano ou temporada não liberada).',
   api_http: 'A API de dados está fora do ar no momento.',
 };
-const errText = e => MSG[e?.error] || 'Não foi possível carregar os dados agora.';
+const errText = e => {
+  const base = MSG[e?.error] || 'Não foi possível carregar os dados agora.';
+  const d = e?.detail;
+  const det = d && typeof d === 'object' ? Object.values(d).join(' ') : d;
+  return det ? base + ' Detalhe: ' + det : base;
+};
 
 async function get(path) {
   const r = await fetch(path);
