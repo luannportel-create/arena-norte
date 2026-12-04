@@ -40,7 +40,9 @@ console.log('ok: todos os testes passaram');
   calls.length = 0;
   const c2 = createCore({ key: 'x', fetchImpl: f, store });
   await c2.standings(2);
-  assert.deepEqual(calls.map(u => new URL(u).pathname), ['/standings']);
+  assert.deepEqual(calls.map(u => new URL(u).pathname), ['/standings', '/fixtures'], 'contexto vem do cache; jogos 1x');
+  calls.length = 0; await c2.standings(2);
+  assert.deepEqual(calls.map(u => new URL(u).pathname), [], 'segunda vez: tudo do cache');
   // limite por minuto vira erro próprio
   const rl = createCore({ key: 'x', fetchImpl: async () => ({ ok: true, json: async () => ({ errors: { rateLimit: 'Too many requests.' }, response: [] }) }) });
   await assert.rejects(rl.competitions(), e => e.code === 'rate_limit');
@@ -51,4 +53,22 @@ console.log('ok: todos os testes passaram');
   const r = await c.check('Paraense');
   assert.equal(r.competicao, 'Paraense');
   console.log('ok: diagnóstico');
+}
+// Tabela da API incompleta: calcula pelos resultados
+{
+  const base = mockFetch(todayIn());
+  const G = (id, h, a, gh, ga, round) => ({ fixture: { id, timestamp: id, status: { short: 'FT' } }, league: { id: 2, round }, teams: { home: { id: h[0], name: h[1] }, away: { id: a[0], name: a[1] } }, goals: { home: gh, away: ga } });
+  const R = [20, 'Remo'], P = [21, 'Paysandu'], T = [22, 'Tuna'];
+  const f = async url => {
+    const u = new URL(url);
+    if (u.pathname === '/fixtures' && u.searchParams.get('league')) return { ok: true, json: async () => ({ errors: [], response: [
+      G(1, R, P, 2, 1, '1st Phase - 1'), G(2, P, T, 1, 1, '1st Phase - 2'), G(3, T, R, 0, 3, '1st Phase - 3'), G(4, R, P, 1, 0, 'Finals')] }) };
+    return base(url);
+  };
+  const c = createCore({ key: 'x', fetchImpl: f });
+  const sd = await c.standings(2);
+  assert.equal(sd.computed, true);
+  assert.deepEqual(sd.groups[0].rows.map(r => [r.team.name, r.points, r.played]), [['Remo', 6, 2], ['Paysandu', 1, 2], ['Tuna', 1, 2]]);
+  assert.equal(sd.knockout.length, 1);
+  console.log('ok: tabela calculada pelos resultados');
 }

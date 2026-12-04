@@ -115,7 +115,7 @@ async function loadStand() {
     const d = await get('/api/standings?league=' + st.league);
     if (!d.groups.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(ptName(d.comp.name))} ${esc(d.season)} ainda não publicada.</p>`; return; }
     const descs = new Map();
-    const html = d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') +
+    const html = d.groups.map(gr => (d.groups.length > 1 || d.computed ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') +
       `<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th class="hm">V</th><th class="hm">E</th><th class="hm">D</th><th>SG</th></tr></thead><tbody>` +
       gr.rows.map(r => {
         const m = mark(r.desc); if (m && r.desc) descs.set(ptDesc(r.desc), m);
@@ -126,7 +126,12 @@ async function loadStand() {
     const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
       (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
     const warn = d.fallback ? `<p class="old">Mostrando a temporada ${esc(d.season)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
-    box.innerHTML = warn + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
+    const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte a partir dos resultados dos jogos (a tabela da fonte de dados veio incompleta).</p>' : '';
+    const ROUND = r => String(r).replace(/quarter-?finals?/i, 'Quartas de final').replace(/semi-?finals?/i, 'Semifinal').replace(/^finals?$/i, 'Final').replace(/round of (\d+)/i, 'Oitavas ($1)');
+    const ko = (d.knockout || []).length ? '<div class="gt">Mata-mata</div>' + d.knockout.map(g => `<div class="gm"><span class="h">${esc(ROUND(g.round))}</span>
+        <div class="tm"><div class="${g.gh > g.ga ? 'win' : ''}">${logo(g.home.logo)}${esc(g.home.name)}</div><div class="${g.ga > g.gh ? 'win' : ''}">${logo(g.away.logo)}${esc(g.away.name)}</div></div>
+        <div class="sc s"><span>${esc(g.gh ?? '-')}</span><span>${esc(g.ga ?? '-')}</span></div></div>`).join('') : '';
+    box.innerHTML = warn + note + html + ko + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
   } catch (e) {
     box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
     if (e?.error === 'rate_limit') setTimeout(loadStand, 65000);

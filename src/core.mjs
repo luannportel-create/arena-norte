@@ -173,25 +173,79 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
       .map(g => ({ ...g, games: g.games.sort((x, y) => x.ts - y.ts) }));
   }
 
+  const KO = /quarter|semi|final|round of|knock|play-?off|oitavas|quartas/i;
+  const FINISHED = new Set(['FT', 'AET', 'PEN']);
+
+  // Jogos da competição na temporada (cache persistente: temporada encerrada não muda)
+  async function leagueFixtures(c, yr) {
+    const k = `fx:${c.id}:${yr}`;
+    const hit = await sget(k);
+    if (hit) return hit;
+    const { data } = await seasonCall('/fixtures', { league: c.id, season: yr }, 0);
+    const games = data.map(f => ({
+      round: f.league.round || '', status: f.fixture.status?.short, ts: f.fixture.timestamp,
+      home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo },
+      away: { id: f.teams.away.id, name: f.teams.away.name, logo: f.teams.away.logo },
+      gh: f.goals?.home ?? null, ga: f.goals?.away ?? null,
+    }));
+    const past = yr < Number(todayIn().slice(0, 4));
+    await sset(k, games, past ? 7 * 86400e3 : 30 * 60e3);
+    return games;
+  }
+
+  // Classificação calculada pelos resultados (3 pontos por vitória)
+  function computeTable(games, north) {
+    const t = new Map();
+    const row = x => t.get(x.id) || t.set(x.id, { team: team(x, north), points: 0, played: 0, win: 0, draw: 0, lose: 0, gf: 0, ga: 0 }).get(x.id);
+    for (const g of games) {
+      if (!FINISHED.has(g.status) || g.gh == null) continue;
+      const h = row(g.home), a = row(g.away);
+      h.played++; a.played++; h.gf += g.gh; h.ga += g.ga; a.gf += g.ga; a.ga += g.gh;
+      if (g.gh > g.ga) { h.win++; h.points += 3; a.lose++; }
+      else if (g.gh < g.ga) { a.win++; a.points += 3; h.lose++; }
+      else { h.draw++; a.draw++; h.points++; a.points++; }
+    }
+    return [...t.values()]
+      .map(r => ({ ...r, diff: r.gf - r.ga, form: '', desc: '' }))
+      .sort((x, y) => y.points - x.points || y.win - x.win || y.diff - x.diff || y.gf - x.gf || x.team.name.localeCompare(y.team.name))
+      .map((r, i) => ({ rank: i + 1, ...r }));
+  }
+
   async function standings(leagueId, season) {
     const { comps, north } = await context();
     const c = comps.find(x => x.id === Number(leagueId));
     if (!c) throw new ApiError('unknown_league');
     const { data: res, season: yr, fallback } = await seasonCall('/standings', { league: c.id, season: season || c.season }, 15 * 60e3);
     // A API pode devolver vários blocos (um por grupo/fase): junta todos
-    const groups = res.flatMap(x => x?.league?.standings || []);
-    return {
-      comp: c, season: yr, fallback,
-      groups: groups.map(rows => ({
-        name: rows[0]?.group || '',
-        rows: rows.map(r => ({
-          rank: r.rank, team: team(r.team, north), points: r.points, diff: r.goalsDiff,
-          played: r.all?.played, win: r.all?.win, draw: r.all?.draw, lose: r.all?.lose,
-          gf: r.all?.goals?.for, ga: r.all?.goals?.against,
-          form: r.form || '', desc: r.description || '',
-        })),
+    let groups = res.flatMap(x => x?.league?.standings || []).map(rows => ({
+      name: rows[0]?.group || '',
+      rows: rows.map(r => ({
+        rank: r.rank, team: team(r.team, north), points: r.points, diff: r.goalsDiff,
+        played: r.all?.played, win: r.all?.win, draw: r.all?.draw, lose: r.all?.lose,
+        gf: r.all?.goals?.for, ga: r.all?.goals?.against,
+        form: r.form || '', desc: r.description || '',
       })),
-    };
+    }));
+    let computed = false, knockout = [];
+    // Estaduais: confere a tabela da API contra os jogos; se faltar time, calcula pelos resultados
+    if (c.kind === 'state') {
+      try {
+        const games = await leagueFixtures(c, yr);
+        const groupGames = games.filter(g => !KO.test(g.round));
+        const fxTeams = new Set(groupGames.flatMap(g => [g.home.id, g.away.id]));
+        const stTeams = new Set(groups.flatMap(g => g.rows.map(r => r.team.id)));
+        if ([...fxTeams].some(id => !stTeams.has(id))) {
+          groups = [{ name: '1ª fase: classificação geral', rows: computeTable(groupGames, north) }];
+          computed = true;
+        }
+        knockout = games.filter(g => KO.test(g.round)).sort((a, b) => a.ts - b.ts).map(g => ({
+          round: g.round, status: g.status, home: team(g.home, north), away: team(g.away, north), gh: g.gh, ga: g.ga,
+        }));
+      } catch (e) {
+        if (e.code === 'rate_limit' && !groups.length) throw e;
+      }
+    }
+    return { comp: c, season: yr, fallback, computed, groups, knockout };
   }
 
   // Diagnóstico: todos os jogos de uma competição na temporada, para conferir a cobertura
