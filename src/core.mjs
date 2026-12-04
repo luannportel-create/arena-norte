@@ -235,11 +235,19 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
         const fxTeams = new Set(groupGames.flatMap(g => [g.home.id, g.away.id]));
         const stTeams = new Set(groups.flatMap(g => g.rows.map(r => r.team.id)));
         if ([...fxTeams].some(id => !stTeams.has(id))) {
-          groups = [{ name: '1ª fase: classificação geral', rows: computeTable(groupGames, north) }];
+          // Uma tabela por fase ("1st Phase - 3" → "1st Phase"), da mais recente para a mais antiga
+          const phases = new Map();
+          for (const g of groupGames) {
+            const ph = g.round.includes(' - ') ? g.round.split(' - ')[0] : 'Fase de grupos';
+            if (!phases.has(ph)) phases.set(ph, []);
+            phases.get(ph).push(g);
+          }
+          groups = [...phases].sort((a, b) => Math.max(...b[1].map(g => g.ts)) - Math.max(...a[1].map(g => g.ts)))
+            .map(([ph, gs]) => ({ name: ph + ': classificação geral', rows: computeTable(gs, north) }));
           computed = true;
         }
         knockout = games.filter(g => KO.test(g.round)).sort((a, b) => a.ts - b.ts).map(g => ({
-          round: g.round, status: g.status, home: team(g.home, north), away: team(g.away, north), gh: g.gh, ga: g.ga,
+          round: g.round, status: g.status, date: new Date(g.ts * 1000).toISOString(), home: team(g.home, north), away: team(g.away, north), gh: g.gh, ga: g.ga,
         }));
       } catch (e) {
         if (e.code === 'rate_limit' && !groups.length) throw e;

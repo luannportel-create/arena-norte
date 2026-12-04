@@ -127,10 +127,17 @@ async function loadStand() {
       (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
     const warn = d.fallback ? `<p class="old">Mostrando a temporada ${esc(d.season)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
     const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte a partir dos resultados dos jogos (a tabela da fonte de dados veio incompleta).</p>' : '';
-    const ROUND = r => String(r).replace(/quarter-?finals?/i, 'Quartas de final').replace(/semi-?finals?/i, 'Semifinal').replace(/^finals?$/i, 'Final').replace(/round of (\d+)/i, 'Oitavas ($1)');
-    const ko = (d.knockout || []).length ? '<div class="gt">Mata-mata</div>' + d.knockout.map(g => `<div class="gm"><span class="h">${esc(ROUND(g.round))}</span>
+    const KO = { 'quarter-finals': 'Quartas de final', 'quarter-final': 'Quartas de final', 'semi-finals': 'Semifinal', 'semi-final': 'Semifinal', 'finals': 'Final', 'final': 'Final', 'round of 16': 'Oitavas de final' };
+    const ROUND = r => String(r).split(' - ').map(x => KO[x.trim().toLowerCase()] || ptGroup(x)).join(' · ');
+    let lastRound = null;
+    const ko = (d.knockout || []).map(g => {
+      const r = ROUND(g.round);
+      const head = r !== lastRound ? `<div class="gt">${esc(r)}</div>` : '';
+      lastRound = r;
+      return head + `<div class="gm"><span class="h">${esc(status(g).t)}</span>
         <div class="tm"><div class="${g.gh > g.ga ? 'win' : ''}">${logo(g.home.logo)}${esc(g.home.name)}</div><div class="${g.ga > g.gh ? 'win' : ''}">${logo(g.away.logo)}${esc(g.away.name)}</div></div>
-        <div class="sc s"><span>${esc(g.gh ?? '-')}</span><span>${esc(g.ga ?? '-')}</span></div></div>`).join('') : '';
+        <div class="sc s"><span>${esc(g.gh ?? '-')}</span><span>${esc(g.ga ?? '-')}</span></div></div>`;
+    }).join('');
     box.innerHTML = warn + note + html + ko + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
   } catch (e) {
     box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
