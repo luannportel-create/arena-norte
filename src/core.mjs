@@ -123,7 +123,8 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now() }) {
     if (!c) throw new ApiError('unknown_league');
     const yr = season || c.season;
     const res = await api('/standings', { league: c.id, season: yr }, 15 * 60e3);
-    const groups = res[0]?.league?.standings || [];
+    // A API pode devolver vários blocos (um por grupo/fase): junta todos
+    const groups = res.flatMap(x => x?.league?.standings || []);
     return {
       comp: c, season: yr,
       groups: groups.map(rows => ({

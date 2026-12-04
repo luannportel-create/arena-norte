@@ -19,6 +19,9 @@ export function mockFetch(date) {
     '/standings': [{ league: { standings: [[
       { rank: 1, team: { id: 20, name: 'Time PA A' }, points: 10, goalsDiff: 5, group: 'Grupo A', description: 'Promotion - Next Round', all: { played: 4, win: 3, draw: 1, lose: 0, goals: { for: 8, against: 3 } } },
       { rank: 2, team: { id: 99, name: 'Time SP' }, points: 4, goalsDiff: -5, group: 'Grupo A', description: 'Relegation', all: { played: 4, win: 1, draw: 1, lose: 2, goals: { for: 3, against: 8 } } },
+    ]] } },
+    { league: { standings: [[
+      { rank: 1, team: { id: 21, name: 'Time PA B' }, points: 15, goalsDiff: 9, group: 'Grupo B', description: '', all: { played: 5, win: 5, draw: 0, lose: 0, goals: { for: 10, against: 1 } } },
     ]] } }],
   };
   return async (url) => {

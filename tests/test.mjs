@@ -12,6 +12,7 @@ assert.deepEqual(fx.find(g => g.comp.name === 'Serie C').games.map(g => g.id), [
 const sd = await core.standings(3);
 assert.equal(sd.groups[0].rows[0].team.north, true);
 assert.equal(sd.groups[0].rows[1].team.north, false);
+assert.deepEqual(sd.groups.map(g => g.name), ['Grupo A', 'Grupo B'], 'todos os grupos da resposta');
 await assert.rejects(createCore({ key: '' }).fixtures(today), e => e instanceof ApiError && e.code === 'missing_key');
 // API retornando erro (ex.: limite diário)
 const bad = createCore({ key: 'x', fetchImpl: async () => ({ ok: true, json: async () => ({ errors: { requests: 'limit' }, response: [] }) }) });
