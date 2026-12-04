@@ -3,8 +3,9 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { createCore, ApiError, todayIn } from '../../src/core.mjs';
 import { createNews, articleHtml } from '../../src/news.mjs';
+import { jobKey, validId } from '../../src/draft.mjs';
 
-let core, news;
+let core, news, store;
 const LIVE_TTL = Number(process.env.LIVE_TTL || 120); // segundos de cache dos jogos de hoje
 
 function reply(body, status, ttl) {
@@ -26,8 +27,9 @@ function isAdmin(req) {
 
 async function init() {
   if (core) return;
-  let store = null;
-  try { const { getStore } = await import('@netlify/blobs'); store = getStore('arena-cache'); } catch {}
+  store = null;
+  // __arenaStore: só o servidor local de teste usa (armazenamento em memória)
+  try { const { getStore } = await import('@netlify/blobs'); store = globalThis.__arenaStore || getStore('arena-cache'); } catch {}
   core = createCore({ key: process.env.API_FOOTBALL_KEY, store });
   news = createNews({ store });
 }
@@ -79,6 +81,14 @@ export default async (req) => {
         catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message }, 400); throw e; }
       }
       if (a === 'news' && req.method === 'DELETE') { await news.remove(url.searchParams.get('id')); return reply({ ok: true }, 200); }
+      if (a === 'draft') {
+        // Sem id: diz se a IA está configurada. Com id: estado do rascunho em produção.
+        const id = url.searchParams.get('id');
+        if (!id) return reply({ ready: !!process.env.ANTHROPIC_API_KEY }, 200);
+        if (!validId(id)) return reply({ error: 'invalid' }, 400);
+        const job = store ? await store.get(jobKey(id), { type: 'json' }) : null;
+        return reply(job || { status: 'pending' }, 200);
+      }
       if (a === 'teams') return reply(await core.leagueTeams(url.searchParams.get('league')), 200);
       if (a === 'fixes' && req.method === 'GET') return reply(await core.loadFixes(), 200);
       if (a === 'fixes' && req.method === 'POST') return reply(await core.saveFixes(await req.json()), 200);

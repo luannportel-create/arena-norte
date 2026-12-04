@@ -41,3 +41,13 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--o);outline-offse
 .empty2{color:var(--mut);padding:16px 0;margin:0}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:20px;align-items:start}
+.ai summary{cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;list-style:none}
+.ai summary::-webkit-details-marker{display:none}
+.ai summary .hd{font-size:24px}
+.ai summary .hd::before{content:"+ ";color:var(--o)}
+.ai[open] summary .hd::before{content:"− "}
+.ainfo{margin-top:10px;font-size:14px;border-top:1px solid var(--line);padding-top:10px}
+.ainfo h3{font-size:14px;margin:8px 0 4px}
+.ainfo ul{margin:0;padding-left:18px}
+.ainfo .warn li{color:#b84a0c}

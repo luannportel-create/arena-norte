@@ -102,3 +102,40 @@ console.log('ok: todos os testes passaram');
   assert.equal(sd.groups[1].rows[0].team.name, 'Ypiranga AP');
   console.log('ok: notícias e correções');
 }
+// Rascunho com IA (cliente falso: nenhum custo)
+{
+  const { createDrafter, runJob, htmlToText, standingsContext, jobKey, MODEL } = await import('../src/draft.mjs');
+  const { fakeClient } = await import('./fakeai.mjs');
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  assert.equal(htmlToText('<html><script>x()</script><nav>menu</nav><p>Remo &amp; Paysandu</p><p>2 x 1</p></html>'), 'Remo & Paysandu\n2 x 1');
+  const ctx = standingsContext({ comp: { name: 'Paraense' }, season: 2024, groups: [{ name: '', rows: [{ rank: 1, team: { name: 'Remo' }, points: 20, played: 8, win: 6, draw: 2, lose: 0, diff: 10 }] }], knockout: [] });
+  assert.ok(ctx.includes('1. Remo: 20 pts'));
+  // sem chave: erro claro
+  await assert.rejects(createDrafter({ apiKey: '' }).draft({ text: 'x'.repeat(100) }), e => e.code === 'no_ai_key');
+  const ai = fakeClient();
+  const d = createDrafter({ client: ai });
+  // material curto e sem link: não chama a IA
+  await runJob({ store, drafter: d, input: { id: 'abcdefgh1', text: 'curto' } });
+  assert.equal((await store.get(jobKey('abcdefgh1'))).error, 'invalid');
+  assert.equal(ai.last, null);
+  // link: busca a página, usa a tabela, devolve rascunho (nunca publica)
+  const page = async () => ({ ok: true, text: async () => '<p>' + 'O Remo anunciou nesta quinta a contratação de um volante. '.repeat(3) + '</p>' });
+  const core = { standings: async () => ({ comp: { name: 'Paraense' }, season: 2024, groups: [{ name: '', rows: [{ rank: 2, team: { name: 'Remo' }, points: 18 }] }] }) };
+  await runJob({ store, core, drafter: d, fetchImpl: page, input: { id: 'abcdefgh2', sourceUrl: 'https://exemplo.com/n', sourceName: 'Exemplo', league: 2 } });
+  const job = await store.get(jobKey('abcdefgh2'));
+  assert.equal(job.status, 'done'); assert.equal(job.usedTable, true);
+  assert.equal(job.result.title, 'Remo confirma volante e mira acesso em 2027');
+  assert.equal(job.result.sourceName, 'Exemplo');
+  assert.equal(ai.last.model, MODEL);
+  assert.equal(ai.last.output_config.format.type, 'json_schema');
+  assert.ok(ai.last.messages[0].content.includes('2. Remo: 18 pts'), 'tabela vai como contexto');
+  assert.ok(ai.last.messages[0].content.includes('contratação de um volante'), 'texto da página vai como material');
+  // recusa da IA vira mensagem, não erro genérico
+  const refuse = createDrafter({ client: fakeClient(0, { stop_reason: 'refusal', content: [] }) });
+  await runJob({ store, drafter: refuse, input: { id: 'abcdefgh3', text: 'y'.repeat(100) } });
+  assert.equal((await store.get(jobKey('abcdefgh3'))).error, 'ai_refused');
+  // id inválido é ignorado
+  await runJob({ store, drafter: d, input: { id: '../x', text: 'y'.repeat(100) } });
+  console.log('ok: rascunho com IA');
+}

@@ -39,6 +39,24 @@
         <div class="row"><h2 class="hd">Notícias</h2><button class="btn ghost" id="new">Nova notícia</button></div>
         <ul class="list" id="nlist"></ul>
       </div>
+      <div class="stack">
+      <details class="card ai" id="ai">
+        <summary><span class="hd">Rascunho com IA</span> <span class="hint">cole um link ou o texto; a IA escreve uma matéria própria para você revisar</span></summary>
+        <p class="hint" id="aoff" hidden>IA desligada: falta a variável ANTHROPIC_API_KEY no Netlify.</p>
+        <label for="aurl">Link da notícia de referência</label>
+        <input id="aurl" maxlength="500" inputmode="url" placeholder="https://">
+        <div class="two">
+          <div><label for="asrc">Fonte (nome)</label><input id="asrc" maxlength="80" placeholder="Ex.: ge Pará"></div>
+          <div><label for="alg">Usar tabela de</label><select id="alg"><option value="">Nenhuma</option></select></div>
+        </div>
+        <label for="atext">Texto de referência <span class="hint">(opcional se o link abrir sem login; use quando o site bloquear)</span></label>
+        <textarea id="atext" rows="6" maxlength="30000"></textarea>
+        <label for="aangle">Ângulo <span class="hint">(opcional)</span></label>
+        <input id="aangle" maxlength="300" placeholder="Ex.: impacto na briga pelo G-4">
+        <div class="row"><span class="hint">Leva de 20 s a 1 min. Nada é publicado sem você.</span><button class="btn" type="button" id="agen">Gerar rascunho</button></div>
+        <p class="msg" id="amsg" role="status"></p>
+        <div id="ainfo" class="ainfo" hidden></div>
+      </details>
       <form class="card" id="nform">
         <h2 class="hd" id="ftitle">Nova notícia</h2>
         <input type="hidden" id="nid">
@@ -61,6 +79,7 @@
         </div>
         <p class="msg" id="nmsg" role="status"></p>
       </form>
+      </div>
     </section>
 
     <section id="pc" class="card" hidden>

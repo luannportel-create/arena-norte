@@ -100,5 +100,7 @@ footer p{margin:0 0 8px}
 .art .fonte{font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
 .art a{color:var(--g2);text-decoration:underline}
 .art .back{font-weight:600;text-decoration:none}
+/* uma notícia só: ocupa a linha inteira */
+.nc.top:only-child{grid-column:1/-1}
 @media(max-width:900px){.ngrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.ngrid{grid-template-columns:minmax(0,1fr)}.nc.top{grid-column:auto;min-height:180px}}

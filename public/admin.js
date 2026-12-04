@@ -12,7 +12,7 @@ async function call(path, opts = {}) {
   return j;
 }
 const msg = (el, text, kind = '') => { el.textContent = text; el.className = 'msg ' + kind; };
-const ERR = { unauthorized: 'Senha incorreta.', no_admin_password: 'Senha do editor não configurada no Netlify (variável ADMIN_PASSWORD, mínimo 8 caracteres).', rate_limit: 'Limite de consultas da API por minuto. Tente em 1 minuto.' };
+const ERR = { no_ai_key: 'IA desligada: falta a variável ANTHROPIC_API_KEY no Netlify.', ai_auth: 'A chave da IA foi recusada. Confira ANTHROPIC_API_KEY no Netlify.', ai_rate_limit: 'Limite da IA atingido. Tente em 1 minuto.', ai_api: 'A IA não respondeu. Tente de novo.', ai_refused: 'A IA recusou este material. Escreva manualmente.', ai_truncated: 'O texto saiu incompleto. Tente com um material menor.', ai_bad_output: 'A IA devolveu um formato inválido. Tente de novo.', fetch_failed: 'Não consegui abrir o link. Cole o texto da notícia no campo de texto.', unauthorized: 'Senha incorreta.', no_admin_password: 'Senha do editor não configurada no Netlify (variável ADMIN_PASSWORD, mínimo 8 caracteres).', rate_limit: 'Limite de consultas da API por minuto. Tente em 1 minuto.' };
 
 // ---------- login ----------
 async function enter() {
@@ -20,7 +20,7 @@ async function enter() {
     await call('/api/admin/login', { method: 'POST' });
     try { sessionStorage.setItem('an_pw', pw); } catch {}
     $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false;
-    loadList(); loadComps();
+    loadList(); loadComps(); aiStatus();
   } catch (e) {
     pw = '';
     try { sessionStorage.removeItem('an_pw'); } catch {}
@@ -87,6 +87,48 @@ $('nform').addEventListener('submit', async e => {
   } finally { btns.forEach(b => b.disabled = false); }
 });
 
+// ---------- rascunho com IA ----------
+async function aiStatus() {
+  try { const { ready } = await call('/api/admin/draft'); $('aoff').hidden = ready; $('agen').disabled = !ready; } catch {}
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+$('agen').addEventListener('click', async () => {
+  const text = $('atext').value.trim(), url = $('aurl').value.trim();
+  if (text.length < 80 && !url) return msg($('amsg'), 'Cole o link ou o texto da notícia de referência.', 'err');
+  const id = (crypto.randomUUID?.() || String(Math.random()).slice(2) + Date.now()).replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 32);
+  $('agen').disabled = true; $('ainfo').hidden = true;
+  msg($('amsg'), 'Gerando rascunho…');
+  try {
+    const r = await fetch('/.netlify/functions/draft-background', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + pw },
+      body: JSON.stringify({ id, text, sourceUrl: url, sourceName: $('asrc').value, league: $('alg').value || undefined, angle: $('aangle').value }) });
+    if (r.status === 404) throw Object.assign(new Error(), { text: 'Função de rascunho não encontrada neste deploy.' });
+    const t0 = Date.now();
+    for (;;) {
+      await wait(3000);
+      const j = await call('/api/admin/draft?id=' + id);
+      if (j.status === 'done') { useDraft(j); break; }
+      if (j.status === 'error') throw Object.assign(new Error(), { code: j.error });
+      const s = Math.round((Date.now() - t0) / 1000);
+      if (j.status === 'pending' && s > 30) throw Object.assign(new Error(), { text: 'A tarefa não iniciou. O plano do Netlify pode não incluir funções em segundo plano.' });
+      if (s > 240) throw Object.assign(new Error(), { text: 'Demorou demais. Tente de novo.' });
+      msg($('amsg'), `Gerando rascunho… ${s} s`);
+    }
+  } catch (e) { msg($('amsg'), e.text || ERR[e.code] || 'Não foi possível gerar o rascunho.', 'err'); }
+  finally { $('agen').disabled = false; }
+});
+function useDraft({ result: d, usedTable }) {
+  fill(null);
+  $('ntitle').value = d.title; $('ntag').value = d.tag; $('nsum').value = d.summary; $('nbody').value = d.body;
+  $('nsrc').value = d.sourceName; $('nurl').value = d.sourceUrl;
+  $('ftitle').textContent = 'Nova notícia (rascunho da IA)';
+  const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+  $('ainfo').innerHTML = `<p class="hint">Confira cada fato abaixo contra a fonte antes de publicar.${usedTable ? ' A tabela do site foi usada como contexto.' : ''}</p>
+    <h3>Fatos usados</h3><ul>${li(d.facts)}</ul>${d.check.length ? `<h3>Conferir antes de publicar</h3><ul class="warn">${li(d.check)}</ul>` : ''}`;
+  $('ainfo').hidden = false;
+  msg($('amsg'), 'Rascunho preenchido no formulário abaixo. Revise, ajuste e só então publique.', 'ok');
+  $('nform').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 // ---------- correções ----------
 let fixes = { names: {}, groups: {} }, cur = null;
 async function loadComps() {
@@ -94,6 +136,7 @@ async function loadComps() {
     const [{ competitions }, f] = await Promise.all([fetch('/api/competitions').then(r => r.json()), call('/api/admin/fixes')]);
     fixes = f;
     const states = competitions.filter(c => c.kind === 'state');
+    $('alg').innerHTML = '<option value="">Nenhuma</option>' + competitions.map(c => `<option value="${esc(c.id)}">${esc(c.name.replace('Serie', 'Série'))}${c.uf ? ` (${esc(c.uf)})` : ''}</option>`).join('');
     $('clg').innerHTML = states.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.uf)})</option>`).join('');
     loadTeams();
   } catch (e) { msg($('cmsg'), ERR[e.code] || 'Erro ao carregar competições.', 'err'); }
