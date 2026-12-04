@@ -36,6 +36,9 @@ export default async (req) => {
       const data = await core.standings(url.searchParams.get('league'), url.searchParams.get('season'));
       return reply(data, 200, 900);
     }
+    if (route === 'check') {
+      return reply(await core.check(url.searchParams.get('league') || ''), 200, 3600);
+    }
     return reply({ error: 'not_found' }, 404);
   } catch (e) {
     if (e instanceof ApiError) {

@@ -194,5 +194,21 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     };
   }
 
-  return { api, competitions, northTeams, fixtures, standings, context };
+  // Diagnóstico: todos os jogos de uma competição na temporada, para conferir a cobertura
+  async function check(leagueId) {
+    const { comps } = await context();
+    const c = comps.find(x => x.id === Number(leagueId) || norm(x.name) === norm(leagueId));
+    if (!c) throw new ApiError('unknown_league');
+    const { data, season } = await seasonCall('/fixtures', { league: c.id, season: c.season }, 6 * 3600e3);
+    const teams = new Map();
+    for (const f of data) for (const t of [f.teams.home, f.teams.away]) teams.set(t.name, (teams.get(t.name) || 0) + 1);
+    const done = data.filter(f => ['FT', 'AET', 'PEN'].includes(f.fixture.status?.short)).length;
+    return {
+      competicao: c.name, temporada: season, jogos: data.length, encerrados: done,
+      times: [...teams].sort((a, b) => b[1] - a[1]).map(([nome, jogos]) => ({ nome, jogos })),
+      fases: [...new Set(data.map(f => f.league.round))],
+    };
+  }
+
+  return { api, competitions, northTeams, fixtures, standings, context, check };
 }

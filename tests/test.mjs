@@ -46,3 +46,9 @@ console.log('ok: todos os testes passaram');
   await assert.rejects(rl.competitions(), e => e.code === 'rate_limit');
   console.log('ok: cache, temporada e limite por minuto');
 }
+{
+  const c = createCore({ key: 'x', fetchImpl: mockFetch(todayIn()) });
+  const r = await c.check('Paraense');
+  assert.equal(r.competicao, 'Paraense');
+  console.log('ok: diagnóstico');
+}
