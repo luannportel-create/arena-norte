@@ -20,9 +20,14 @@ const MSG = {
   api: 'A API de dados recusou a consulta (limite do plano ou temporada não liberada).',
   api_http: 'A API de dados está fora do ar no momento.',
 };
+const ptName = n => String(n ?? '').replace(/^Serie /, 'Série ').replace('Copa Do Brasil', 'Copa do Brasil');
+const ptGroup = g => String(g ?? '').replace(/(\d+)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/\bPhase\b/i, 'fase').replace(/\bGroup\b/i, 'Grupo').replace(/\bFinal Stage\b/i, 'Fase final');
 const errText = e => {
-  const base = MSG[e?.error] || 'Não foi possível carregar os dados agora.';
   const d = e?.detail;
+  const txt = d && typeof d === 'object' ? Object.values(d).join(' ') : String(d ?? '');
+  if (/access to this date/i.test(txt)) return 'O plano atual da API só libera jogos de ontem, hoje e amanhã.';
+  if (/access to this season/i.test(txt)) return 'O plano atual da API não libera esta temporada.';
+  const base = MSG[e?.error] || 'Não foi possível carregar os dados agora.';
   const det = d && typeof d === 'object' ? Object.values(d).join(' ') : d;
   return det ? base + ' Detalhe: ' + det : base;
 };
@@ -48,7 +53,7 @@ function renderStrip(groups) {
   const games = groups.flatMap(gr => gr.games.map(g => ({ g, c: gr.comp })));
   $('strip').innerHTML = games.length ? games.map(({ g, c }) => {
     const s = status(g);
-    return `<div class="mc"><div class="c"><span>${esc(c.name)}</span><span class="${s.live ? 'live' : ''}">${esc(s.t)}</span></div>
+    return `<div class="mc"><div class="c"><span>${esc(ptName(c.name))}</span><span class="${s.live ? 'live' : ''}">${esc(s.t)}</span></div>
       <div class="r"><span>${logo(g.home.logo)}${esc(g.home.name)}</span><span class="s">${esc(g.goals.home ?? '')}</span></div>
       <div class="r"><span>${logo(g.away.logo)}${esc(g.away.name)}</span><span class="s">${esc(g.goals.away ?? '')}</span></div></div>`;
   }).join('') : '<p class="empty">Nenhum jogo de clubes do Norte hoje.</p>';
@@ -58,9 +63,9 @@ function renderGames() {
   const groups = st.groups;
   const names = ['Todos', ...groups.map(g => g.comp.name)];
   if (!names.includes(st.filter)) st.filter = 'Todos';
-  $('filt').innerHTML = groups.length > 1 ? names.map(n => `<button class="fbtn" aria-pressed="${n === st.filter}" data-c="${esc(n)}">${esc(n)}</button>`).join('') : '';
+  $('filt').innerHTML = groups.length > 1 ? names.map(n => `<button class="fbtn" aria-pressed="${n === st.filter}" data-c="${esc(n)}">${esc(ptName(n))}</button>`).join('') : '';
   const shown = groups.filter(g => st.filter === 'Todos' || g.comp.name === st.filter);
-  $('games').innerHTML = shown.length ? shown.map(gr => `<div class="comp">${logo(gr.comp.logo)}${esc(gr.comp.name)}${gr.comp.uf ? ' · ' + esc(gr.comp.uf) : ''}<span>${esc(gr.games[0]?.round || '')}</span></div>` +
+  $('games').innerHTML = shown.length ? shown.map(gr => `<div class="comp">${logo(gr.comp.logo)}${esc(ptName(gr.comp.name))}${gr.comp.uf ? ' · ' + esc(gr.comp.uf) : ''}<span>${esc(gr.games[0]?.round || '')}</span></div>` +
     gr.games.map(g => {
       const s = status(g);
       return `<div class="gm"><span class="h ${s.live ? 'live' : ''}">${esc(s.t)}</span>
@@ -114,9 +119,9 @@ async function loadStand() {
       old = m[1];
       d = await get('/api/standings?league=' + st.league + '&season=' + old);
     }
-    if (!d.groups.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(d.comp.name)} ${esc(d.season)} ainda não publicada.</p>`; return; }
+    if (!d.groups.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(ptName(d.comp.name))} ${esc(d.season)} ainda não publicada.</p>`; return; }
     const descs = new Map();
-    const html = d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(gr.name)}</div>` : '') +
+    const html = d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') +
       `<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th class="hm">V</th><th class="hm">E</th><th class="hm">D</th><th>SG</th></tr></thead><tbody>` +
       gr.rows.map(r => {
         const m = mark(r.desc); if (m && r.desc) descs.set(ptDesc(r.desc), m);
@@ -137,8 +142,8 @@ async function loadComps() {
   try {
     const d = await get('/api/competitions');
     st.comps = d.competitions.filter(c => c.standings);
-    $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
-    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${esc(c.name)}</a>`).join('');
+    $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
+    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${esc(ptName(c.name))}</a>`).join('');
     st.league = st.comps[0]?.id ?? null;
     loadStand();
   } catch (e) {
