@@ -170,3 +170,11 @@ console.log('ok: todos os testes passaram');
   assert.equal(await n.remove(item.id), id2, 'exclusão devolve a imagem para apagar');
   console.log('ok: capas');
 }
+{
+  const { articleHtml, isSubhead } = await import('../src/news.mjs');
+  assert.equal(isSubhead('Crescimento acelerado e falta de preparação'), true);
+  assert.equal(isSubhead('O Remo perdeu por 3 a 0.'), false);
+  const h = articleHtml({ slug: 's', title: 'T', summary: 'S', body: 'Abertura do texto.\n\nCrescimento acelerado e falta de preparação\n\n## Próximos passos\n\nFim.', publishedAt: 1, updatedAt: 1 }, 'https://x');
+  assert.ok(h.includes('<h2>Crescimento acelerado e falta de preparação</h2>') && h.includes('<h2>Próximos passos</h2>'));
+  console.log('ok: intertítulos');
+}

@@ -87,9 +87,17 @@ export function createNews({ store, now = () => Date.now() }) {
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = ms => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', dateStyle: 'long', timeStyle: 'short' }).format(new Date(ms));
 
+export const isSubhead = t => t.length <= 70 && !t.includes('\n') && !/[.!?:;,…"”)]$/.test(t) && t.split(/\s+/).length <= 10;
+
 export function articleHtml(n, origin) {
   const url = `${origin}/noticia/${encodeURIComponent(n.slug)}`;
-  const paras = n.body.split(/\n\s*\n/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('\n');
+  const paras = n.body.split(/\n\s*\n/).map(p => {
+    const t = p.trim();
+    // Intertítulo: "## Texto" ou linha curta sozinha, sem pontuação final
+    if (/^#{1,3}\s+/.test(t)) return `<h2>${esc(t.replace(/^#{1,3}\s+/, ''))}</h2>`;
+    if (isSubhead(t)) return `<h2>${esc(t)}</h2>`;
+    return `<p>${esc(t).replace(/\n/g, '<br>')}</p>`;
+  }).join('\n');
   const src = n.sourceName ? `<p class="fonte">Com informações de ${n.sourceUrl ? `<a href="${esc(n.sourceUrl)}" rel="nofollow noopener" target="_blank">${esc(n.sourceName)}</a>` : esc(n.sourceName)}.</p>` : '';
   const img = n.image ? `${origin}/img/${n.image}.jpg` : `${origin}/og.jpg`;
   const photo = n.image && !n.imageAuto
