@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1210);--ink:light-dark(#0e1a17,#e8efec);--mut:light-dark(#5b6b66,#93a39e);--line:light-dark(#e3e9e7,#1f2c29);--card:light-dark(#f4f7f6,#121c19);--hl:light-dark(#fff4ec,#2a1a10);--g:#064e43;--g2:light-dark(#0a7a5f,#22b58c);--o:#ff6a13}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:110px}
@@ -79,3 +80,25 @@ footer p{margin:0 0 8px}
 @media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.upd{font-size:12px}.logo{font-size:24px}.dlab{min-width:120px}#today{display:none}footer .fg{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.hm{display:none}.tn{max-width:140px}}
 .old{margin:0;padding:10px 14px;font-size:13px;background:#fff4d6;color:#5a4300;border-bottom:1px solid var(--line)}
+
+.news{padding-top:24px}
+.news h2{font-size:34px;margin:0 0 12px}
+.ngrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.nc{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.nc.top{grid-column:span 2;background:var(--g);color:#fff;border-color:var(--g);justify-content:flex-end;min-height:220px}
+.nc.top h3{font-family:"Barlow Condensed",Inter,sans-serif;font-size:clamp(26px,3vw,36px);line-height:1.05}
+.nc.top p{margin:0;color:#d6e4e0}
+.nc.top .meta{color:#b9ccc6}
+.nc h3{margin:0;font-size:17px;line-height:1.3}
+.nc:hover h3{text-decoration:underline;text-underline-offset:3px}
+.tag{font-size:12px;font-weight:700;color:var(--o)}
+.meta{font-size:13px;color:var(--mut)}
+.art{max-width:760px;padding-block:28px 48px}
+.art h1{font-size:clamp(32px,5vw,48px);margin:6px 0 12px;text-wrap:balance}
+.art .lead{font-size:19px;color:var(--mut);margin:0 0 8px}
+.art .body{font-size:17px;line-height:1.7}
+.art .fonte{font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
+.art a{color:var(--g2);text-decoration:underline}
+.art .back{font-weight:600;text-decoration:none}
+@media(max-width:900px){.ngrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.ngrid{grid-template-columns:minmax(0,1fr)}.nc.top{grid-column:auto;min-height:180px}}

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel do editor | Arena Norte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<header>
+  <div class="w top">
+    <a class="logo hd" href="/">Arena <b>Norte</b></a>
+    <span class="upd">Painel do editor</span>
+    <button class="out" id="logout" hidden>Sair</button>
+  </div>
+</header>
+
+<main class="w adm">
+  <form id="login" class="card login">
+    <h1 class="hd">Entrar</h1>
+    <label for="pw">Senha do editor</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Entrar</button>
+    <p class="msg" id="lmsg" role="alert"></p>
+  </form>
+
+  <div id="app" hidden>
+    <div class="tabs2" role="tablist">
+      <button role="tab" id="tab-n" aria-selected="true" data-t="n">Notícias</button>
+      <button role="tab" id="tab-c" aria-selected="false" data-t="c">Correções de dados</button>
+    </div>
+
+    <section id="pn" class="cols">
+      <div class="card">
+        <div class="row"><h2 class="hd">Notícias</h2><button class="btn ghost" id="new">Nova notícia</button></div>
+        <ul class="list" id="nlist"></ul>
+      </div>
+      <form class="card" id="nform">
+        <h2 class="hd" id="ftitle">Nova notícia</h2>
+        <input type="hidden" id="nid">
+        <label for="ntitle">Título</label>
+        <input id="ntitle" maxlength="160" required>
+        <div class="two">
+          <div><label for="ntag">Etiqueta</label><input id="ntag" maxlength="40" placeholder="Ex.: Barezão, Remo, Série D"></div>
+          <div><label for="nsrc">Fonte (nome)</label><input id="nsrc" maxlength="80" placeholder="Ex.: Site oficial do Remo"></div>
+        </div>
+        <label for="nurl">Link da fonte</label>
+        <input id="nurl" maxlength="500" inputmode="url" placeholder="https://">
+        <label for="nsum">Resumo <span class="hint">(aparece na prévia do WhatsApp e no Google)</span></label>
+        <textarea id="nsum" rows="2" maxlength="300"></textarea>
+        <label for="nbody">Texto <span class="hint">(separe os parágrafos com uma linha em branco)</span></label>
+        <textarea id="nbody" rows="14" maxlength="20000" required></textarea>
+        <p class="hint">Escreva com as suas palavras. Fatos (placar, contratação, escalação) podem ser usados; o texto de outro site, não. Cite a fonte.</p>
+        <div class="row">
+          <button class="btn ghost" type="submit" data-s="draft">Salvar rascunho</button>
+          <button class="btn" type="submit" data-s="published">Publicar</button>
+        </div>
+        <p class="msg" id="nmsg" role="status"></p>
+      </form>
+    </section>
+
+    <section id="pc" class="card" hidden>
+      <div class="row">
+        <h2 class="hd">Correções de dados</h2>
+        <select id="clg" aria-label="Competição"></select>
+      </div>
+      <p class="hint">Nome corrigido: deixe em branco para usar o nome da fonte. Grupo: use letras (A, B, C…) para separar a 1ª fase em grupos; deixe em branco se o campeonato não tiver grupos.</p>
+      <div class="scroll"><table class="ct"><thead><tr><th>Escudo</th><th>Nome na fonte</th><th>Nome corrigido</th><th>Grupo</th></tr></thead><tbody id="ctb"></tbody></table></div>
+      <div class="row"><span class="hint" id="cinfo"></span><button class="btn" id="csave">Salvar correções</button></div>
+      <p class="msg" id="cmsg" role="status"></p>
+    </section>
+  </div>
+</main>
+<script src="/admin.js"></script>
+</body>
+</html>

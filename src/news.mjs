@@ -1,0 +1,113 @@
+// Notícias: guardadas no armazenamento persistente (sem deploy a cada publicação).
+const KEY = 'news';
+const clean = (v, max) => String(v ?? '').replace(/\r/g, '').trim().slice(0, max);
+
+export function slugify(s) {
+  return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'noticia';
+}
+
+export function createNews({ store, now = () => Date.now() }) {
+  const mem = { list: null, at: 0 };
+
+  async function all() {
+    if (mem.list && (!store || now() - mem.at < 20e3)) return mem.list;
+    let list = [];
+    if (store) try { list = (await store.get(KEY, { type: 'json' })) || []; } catch {}
+    mem.list = list; mem.at = now();
+    return list;
+  }
+  async function save(list) {
+    mem.list = list; mem.at = now();
+    if (store) await store.setJSON(KEY, list);
+  }
+
+  const pub = n => ({ id: n.id, slug: n.slug, title: n.title, summary: n.summary, body: n.body, tag: n.tag,
+    sourceName: n.sourceName, sourceUrl: n.sourceUrl, publishedAt: n.publishedAt, updatedAt: n.updatedAt });
+
+  async function published(limit = 30) {
+    return (await all()).filter(n => n.status === 'published')
+      .sort((a, b) => b.publishedAt - a.publishedAt).slice(0, limit).map(pub);
+  }
+  async function bySlug(slug) {
+    const n = (await all()).find(x => x.slug === slug && x.status === 'published');
+    return n ? pub(n) : null;
+  }
+
+  async function upsert(input) {
+    const list = [...await all()];
+    const title = clean(input.title, 160);
+    const body = clean(input.body, 20000);
+    if (title.length < 8) throw Object.assign(new Error('Título muito curto.'), { code: 'invalid' });
+    if (body.length < 40) throw Object.assign(new Error('Texto muito curto.'), { code: 'invalid' });
+    let url = clean(input.sourceUrl, 500);
+    if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+    const status = input.status === 'published' ? 'published' : 'draft';
+    const t = now();
+    let n = input.id && list.find(x => x.id === input.id);
+    if (!n) {
+      n = { id: t.toString(36) + Math.random().toString(36).slice(2, 7), createdAt: t };
+      list.push(n);
+    }
+    if (!n.slug || n.status !== 'published') {
+      let base = slugify(title), slug = base, i = 2;
+      while (list.some(x => x !== n && x.slug === slug)) slug = `${base}-${i++}`;
+      n.slug = slug;
+    }
+    Object.assign(n, {
+      title, body, status, updatedAt: t,
+      summary: clean(input.summary, 300) || body.split('\n')[0].slice(0, 220),
+      tag: clean(input.tag, 40), sourceName: clean(input.sourceName, 80), sourceUrl: url,
+    });
+    if (status === 'published' && !n.publishedAt) n.publishedAt = t;
+    if (status === 'draft') n.publishedAt = null;
+    await save(list);
+    return n;
+  }
+
+  async function remove(id) {
+    await save((await all()).filter(x => x.id !== id));
+  }
+
+  return { all, published, bySlug, upsert, remove };
+}
+
+// Página da notícia renderizada no servidor: o Google lê e o WhatsApp mostra a prévia
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = ms => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', dateStyle: 'long', timeStyle: 'short' }).format(new Date(ms));
+
+export function articleHtml(n, origin) {
+  const url = `${origin}/noticia/${encodeURIComponent(n.slug)}`;
+  const paras = n.body.split(/\n\s*\n/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('\n');
+  const src = n.sourceName ? `<p class="fonte">Com informações de ${n.sourceUrl ? `<a href="${esc(n.sourceUrl)}" rel="nofollow noopener" target="_blank">${esc(n.sourceName)}</a>` : esc(n.sourceName)}.</p>` : '';
+  const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: n.title, description: n.summary,
+    datePublished: new Date(n.publishedAt).toISOString(), dateModified: new Date(n.updatedAt).toISOString(),
+    publisher: { '@type': 'Organization', name: 'Arena Norte' }, mainEntityOfPage: url }).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(n.title)} | Arena Norte</title>
+<meta name="description" content="${esc(n.summary)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Arena Norte">
+<meta property="og:title" content="${esc(n.title)}"><meta property="og:description" content="${esc(n.summary)}">
+<meta property="og:url" content="${esc(url)}"><meta name="twitter:card" content="summary">
+<script type="application/ld+json">${ld}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head><body>
+<header><div class="w top"><a class="logo hd" href="/" aria-label="Arena Norte, início">
+<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#fff"/><path d="M3 18c5-3 9 3 14 0s8-4 10-2" stroke="#064e43" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="10" r="4" fill="#ff6a13"/></svg>
+Arena <b>Norte</b></a></div></header>
+<main class="w art">
+${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}
+<h1 class="hd">${esc(n.title)}</h1>
+<p class="lead">${esc(n.summary)}</p>
+<p class="meta">Publicado em ${esc(when(n.publishedAt))}${n.updatedAt - n.publishedAt > 60e3 ? ` · atualizado em ${esc(when(n.updatedAt))}` : ''}</p>
+<div class="body">${paras}</div>
+${src}
+<p><a class="back" href="/">← Placar e tabelas</a></p>
+</main>
+<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte</p></div></footer>
+</body></html>`;
+}

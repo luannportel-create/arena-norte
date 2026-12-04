@@ -72,3 +72,33 @@ console.log('ok: todos os testes passaram');
   assert.equal(sd.knockout.length, 1);
   console.log('ok: tabela calculada pelos resultados');
 }
+// Notícias e correções
+{
+  const { createNews, articleHtml } = await import('../src/news.mjs');
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  const n = createNews({ store });
+  await assert.rejects(n.upsert({ title: 'curto', body: 'x' }), e => e.code === 'invalid');
+  const a = await n.upsert({ title: 'Remo anuncia volante para 2027', body: 'Primeiro parágrafo com <script>alert(1)</script> fatos.\n\nSegundo parágrafo da notícia.', status: 'draft' });
+  assert.equal((await n.published()).length, 0, 'rascunho não aparece');
+  await n.upsert({ ...a, status: 'published' });
+  const b = await n.upsert({ title: 'Remo anuncia volante para 2027', body: 'Outra notícia com o mesmo título, texto suficiente.', status: 'published' });
+  assert.equal(b.slug, 'remo-anuncia-volante-para-2027-2', 'slug único');
+  const html = articleHtml(await n.bySlug(a.slug), 'https://x');
+  assert.ok(!html.includes('<script>alert'), 'texto escapado');
+  assert.ok(html.includes('og:title'));
+  const base = mockFetch(todayIn());
+  const G = (id, h, a, gh, ga) => ({ fixture: { id, timestamp: id, status: { short: 'FT' } }, league: { id: 2, round: '1st Phase - 1' }, teams: { home: { id: h, name: 'T' + h }, away: { id: a, name: 'T' + a } }, goals: { home: gh, away: ga } });
+  const fx = async url => {
+    const u = new URL(url);
+    if (u.pathname === '/fixtures' && u.searchParams.get('league')) return { ok: true, json: async () => ({ errors: [], response: [G(1, 20, 21, 1, 0), G(2, 21, 99, 2, 2)] }) };
+    return base(url);
+  };
+  const c = createCore({ key: 'x', fetchImpl: fx, store });
+  const f = await c.saveFixes({ names: { 21: 'Ypiranga AP', x: 'bad' }, groups: { 2: { 2026: { 'Grupo A': [20, 'z'], 'Grupo B': [21] } } } });
+  assert.deepEqual(f.names, { 21: 'Ypiranga AP' });
+  const sd = await c.standings(2);
+  assert.deepEqual(sd.groups.map(g => g.name), ['Grupo A', 'Grupo B']);
+  assert.equal(sd.groups[1].rows[0].team.name, 'Ypiranga AP');
+  console.log('ok: notícias e correções');
+}

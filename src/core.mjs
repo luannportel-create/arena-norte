@@ -143,10 +143,44 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     return { comps, north: ids };
   }
 
-  const team = (t, north) => ({ id: t.id, name: t.name, logo: t.logo, north: north.has(t.id) });
+  // Correções do editor (nomes de times e grupos), guardadas no armazenamento persistente
+  let fixes = { names: {}, groups: {} }, fixesAt = 0;
+  async function loadFixes() {
+    if (now() - fixesAt < 30e3) return fixes;
+    fixesAt = now();
+    if (store) try { fixes = (await store.get('fixes', { type: 'json' })) || fixes; } catch {}
+    fixes.names ||= {}; fixes.groups ||= {};
+    return fixes;
+  }
+  async function saveFixes(f) {
+    const names = {}, groups = {};
+    for (const [id, n] of Object.entries(f?.names || {})) {
+      const v = String(n ?? '').trim().slice(0, 60);
+      if (/^\d+$/.test(id) && v) names[id] = v;
+    }
+    for (const [lg, bySeason] of Object.entries(f?.groups || {})) {
+      if (!/^\d+$/.test(lg) || typeof bySeason !== 'object') continue;
+      for (const [yr, def] of Object.entries(bySeason || {})) {
+        if (!/^\d{4}$/.test(yr) || typeof def !== 'object') continue;
+        const clean = {};
+        for (const [g, ids] of Object.entries(def || {})) {
+          const name = String(g).trim().slice(0, 30);
+          const list = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger);
+          if (name && list.length) clean[name] = list;
+        }
+        if (Object.keys(clean).length) ((groups[lg] ||= {})[yr] = clean);
+      }
+    }
+    fixes = { names, groups }; fixesAt = now();
+    if (store) await store.setJSON('fixes', fixes);
+    return fixes;
+  }
+
+  const team = (t, north) => ({ id: t.id, name: fixes.names[t.id] || t.name, logo: t.logo, north: north.has(t.id) });
 
   async function fixtures(date) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError('bad_date');
+    await loadFixes();
     const { comps, north } = await context();
     const byId = new Map(comps.map(c => [c.id, c]));
     const ttl = date === todayIn() ? 60e3 : 30 * 60e3;
@@ -212,6 +246,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
   }
 
   async function standings(leagueId, season) {
+    await loadFixes();
     const { comps, north } = await context();
     const c = comps.find(x => x.id === Number(leagueId));
     if (!c) throw new ApiError('unknown_league');
@@ -253,7 +288,33 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
         if (e.code === 'rate_limit' && !groups.length) throw e;
       }
     }
+    // Grupos definidos pelo editor: pontos da fase de grupos, separados por grupo
+    const def = fixes.groups[c.id]?.[yr];
+    if (def && Object.keys(def).length) {
+      try {
+        const games = (await leagueFixtures(c, yr)).filter(g => !KO.test(g.round));
+        const firstPhase = games.length ? games.reduce((a, b) => (a.ts < b.ts ? a : b)).round.split(' - ')[0] : '';
+        const overall = computeTable(games.filter(g => g.round.split(' - ')[0] === firstPhase), north);
+        groups = Object.entries(def).map(([name, ids]) => ({
+          name, rows: overall.filter(r => ids.includes(r.team.id)).map((r, i) => ({ ...r, rank: i + 1 })),
+        })).filter(g => g.rows.length);
+        computed = true;
+      } catch (e) { if (e.code === 'rate_limit') throw e; }
+    }
     return { comp: c, season: yr, fallback, computed, groups, knockout };
+  }
+
+  async function leagueTeams(leagueId) {
+    await loadFixes();
+    const { comps, north } = await context();
+    const c = comps.find(x => x.id === Number(leagueId));
+    if (!c) throw new ApiError('unknown_league');
+    const max = await loadMax();
+    const yr = max && c.season > max ? max : c.season;
+    const games = await leagueFixtures(c, yr);
+    const seen = new Map();
+    for (const g of games) for (const t of [g.home, g.away]) if (!seen.has(t.id)) seen.set(t.id, { id: t.id, apiName: t.name, name: fixes.names[t.id] || '', logo: t.logo });
+    return { comp: c, season: games.length ? yr : c.season, teams: [...seen.values()].sort((a, b) => a.apiName.localeCompare(b.apiName)), groups: fixes.groups[c.id]?.[yr] || {} };
   }
 
   // Diagnóstico: todos os jogos de uma competição na temporada, para conferir a cobertura
@@ -272,5 +333,5 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     };
   }
 
-  return { api, competitions, northTeams, fixtures, standings, context, check };
+  return { api, competitions, northTeams, fixtures, standings, context, check, leagueTeams, loadFixes, saveFixes };
 }

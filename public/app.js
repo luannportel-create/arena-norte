@@ -172,7 +172,24 @@ $('nav').addEventListener('click', e => {
   $('tabela').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 });
 
+const ago = ms => {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 60) return `Há ${Math.max(m, 1)} min`;
+  if (m < 1440) return `Há ${Math.round(m / 60)} h`;
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: 'short' }).format(new Date(ms));
+};
+async function loadNews() {
+  try {
+    const { news } = await get('/api/news');
+    if (!news.length) return;
+    $('news').innerHTML = news.slice(0, 6).map((n, i) => `<a class="nc${i === 0 ? ' top' : ''}" href="/noticia/${encodeURIComponent(n.slug)}">
+      ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<h3>${esc(n.title)}</h3>${i === 0 ? `<p>${esc(n.summary)}</p>` : ''}<span class="meta">${esc(ago(n.publishedAt))}</span></a>`).join('');
+    $('noticias').hidden = false;
+  } catch {}
+}
+
 async function start() {
+  loadNews();
   if (!(await loadComps())) return;
   await loadGames();
   await loadStand();
