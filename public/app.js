@@ -182,8 +182,14 @@ async function loadNews() {
   try {
     const { news } = await get('/api/news');
     if (!news.length) return;
-    $('news').innerHTML = news.slice(0, 6).map((n, i) => `<a class="nc${i === 0 ? ' top' : ''}" href="/noticia/${encodeURIComponent(n.slug)}">
-      ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<h3>${esc(n.title)}</h3>${i === 0 ? `<p>${esc(n.summary)}</p>` : ''}<span class="meta">${esc(ago(n.publishedAt))}</span></a>`).join('');
+    // Só fotos aparecem no site; a capa automática serve para a prévia no WhatsApp/Google
+    const photo = n => n.image && !n.imageAuto && /^[a-f0-9]{24}$/.test(n.image) ? `/img/${n.image}.jpg` : '';
+    $('news').innerHTML = news.slice(0, 6).map((n, i) => {
+      const ph = photo(n), top = i === 0;
+      return `<a class="nc${top ? ' top' : ''}${ph ? ' ph' : ''}" href="/noticia/${encodeURIComponent(n.slug)}"${top && ph ? ` style="--img:url('${ph}')"` : ''}>
+      ${ph && !top ? `<img src="${ph}" alt="" loading="lazy" width="1200" height="675">` : ''}
+      ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<h3>${esc(n.title)}</h3>${top ? `<p>${esc(n.summary)}</p>` : ''}<span class="meta">${esc(ago(n.publishedAt))}</span></a>`;
+    }).join('');
     $('noticias').hidden = false;
   } catch {}
 }

@@ -51,3 +51,14 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--o);outline-offse
 .ainfo h3{font-size:14px;margin:8px 0 4px}
 .ainfo ul{margin:0;padding-left:18px}
 .ainfo .warn li{color:#b84a0c}
+.cov{border:1px solid var(--line);border-radius:10px;padding:10px 14px 4px;margin:12px 0 0}
+.cov legend{font-size:14px;font-weight:600;padding:0 4px}
+.covrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:center}
+#cprev{width:100%;height:auto;aspect-ratio:16/9;border-radius:8px;background:var(--card);object-fit:cover;display:block}
+.covside{display:grid;gap:8px;justify-items:start}
+.filebtn{display:inline-grid;place-items:center;margin:0;position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.filebtn:focus-within{outline:2px solid var(--o);outline-offset:2px}
+.linkbtn{background:none;border:0;padding:0;color:#c62828;font:600 14px Inter,sans-serif;text-decoration:underline;cursor:pointer}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+@media(max-width:600px){.covrow{grid-template-columns:minmax(0,1fr)}}

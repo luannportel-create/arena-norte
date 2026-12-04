@@ -20,7 +20,7 @@ async function enter() {
     await call('/api/admin/login', { method: 'POST' });
     try { sessionStorage.setItem('an_pw', pw); } catch {}
     $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false;
-    loadList(); loadComps(); aiStatus();
+    loadList(); loadComps(); aiStatus(); fill(null);
   } catch (e) {
     pw = '';
     try { sessionStorage.removeItem('an_pw'); } catch {}
@@ -55,6 +55,10 @@ function fill(n) {
   $('nsrc').value = n?.sourceName || ''; $('nurl').value = n?.sourceUrl || ''; $('nsum').value = n?.summary || ''; $('nbody').value = n?.body || '';
   $('ftitle').textContent = n ? 'Editar notícia' : 'Nova notícia';
   msg($('nmsg'), '');
+  cov = { photo: null, image: n?.image || '', auto: !n?.image || !!n?.imageAuto };
+  $('ncred').value = n?.imageCredit || ''; $('cfile').value = '';
+  setCrest(n?.coverLeague, n?.coverTeam);
+  showCover();
 }
 $('new').addEventListener('click', () => { fill(null); $('ntitle').focus(); });
 $('nlist').addEventListener('click', async e => {
@@ -76,16 +80,153 @@ $('nform').addEventListener('submit', async e => {
   const status = e.submitter?.dataset.s || 'draft';
   const btns = $('nform').querySelectorAll('button'); btns.forEach(b => b.disabled = true);
   try {
+    if (!cov.auto && !$('ncred').value.trim()) throw Object.assign(new Error('Informe o crédito da foto.'), { code: 'invalid' });
+    if ($('ntitle').value.trim().length < 8) throw Object.assign(new Error('Título muito curto.'), { code: 'invalid' });
+    msg($('nmsg'), 'Salvando…');
+    let image = cov.image;
+    if (cov.photo) image = await upload(cov.photo);
+    else if (cov.auto) image = await upload(await renderAuto());
     const { item } = await call('/api/admin/news', { method: 'POST', body: JSON.stringify({
       id: $('nid').value || undefined, title: $('ntitle').value, tag: $('ntag').value, sourceName: $('nsrc').value,
-      sourceUrl: $('nurl').value, summary: $('nsum').value, body: $('nbody').value, status }) });
-    $('nid').value = item.id; $('ftitle').textContent = 'Editar notícia';
+      sourceUrl: $('nurl').value, summary: $('nsum').value, body: $('nbody').value, status,
+      image, imageAuto: cov.auto, imageCredit: $('ncred').value, coverLeague: $('clg2').value, coverTeam: $('cteam').value }) });
+    cov = { photo: null, image: item.image, auto: item.imageAuto || !item.image };
+    $('nid').value = item.id; $('ftitle').textContent = 'Editar notícia'; showCover();
     msg($('nmsg'), status === 'published' ? 'Publicada. Aparece na página inicial em até 1 minuto.' : 'Rascunho salvo.', 'ok');
     loadList();
   } catch (err) {
     msg($('nmsg'), err.code === 'invalid' ? err.message : (ERR[err.code] || 'Não foi possível salvar.'), 'err');
   } finally { btns.forEach(b => b.disabled = false); }
 });
+
+// ---------- capa ----------
+let cov = { photo: null, image: '', auto: true }, crestImg = null, crestFor = '', previewUrl = '';
+const W = 1200, H = 675;
+const canvasBlob = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+
+async function upload(blob) {
+  const r = await fetch('/api/admin/image', { method: 'POST', headers: { authorization: 'Bearer ' + pw, 'content-type': 'image/jpeg' }, body: blob });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.detail || 'Falha ao enviar a imagem.'), { code: j.error === 'invalid' ? 'invalid' : j.error });
+  return j.id;
+}
+
+// Foto do editor: recorta no centro em 16:9 e reduz para ~150–400 KB
+async function toJpeg(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { throw Object.assign(new Error('Formato não suportado. Envie JPG, PNG ou WebP.'), { code: 'invalid' }); }
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const s = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * s, h = bmp.height * s;
+  c.getContext('2d').drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+  let q = 0.82, b;
+  do { b = await canvasBlob(c, q); q -= 0.1; } while (b.size > 450e3 && q > 0.4);
+  return { blob: b, small: bmp.width < 900 };
+}
+
+async function loadCrest(id) {
+  if (!id) return null;
+  if (crestFor === id) return crestImg;
+  try {
+    const r = await fetch('/api/admin/logo?id=' + id, { headers: { authorization: 'Bearer ' + pw } });
+    crestImg = r.ok ? await createImageBitmap(await r.blob()) : null;
+  } catch { crestImg = null; }
+  crestFor = id;
+  return crestImg;
+}
+
+function wrap(x, text, max) {
+  const words = text.split(/\s+/), lines = [];
+  let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (x.measureText(t).width > max && line) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Capa automática: título + etiqueta + escudo, nas cores do Arena Norte
+async function renderAuto() {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  try { await Promise.all([document.fonts.load('700 80px "Barlow Condensed"'), document.fonts.load('700 26px Inter')]); } catch {}
+  const crest = await loadCrest($('cteam').value);
+  x.fillStyle = '#064e43'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#043a32'; x.beginPath(); x.moveTo(W * 0.64, 0); x.lineTo(W, 0); x.lineTo(W, H); x.lineTo(W * 0.5, H); x.fill();
+  x.fillStyle = '#ff6a13'; x.fillRect(0, H - 14, W, 14);
+  // marca
+  x.save(); x.translate(72, 56); x.scale(1.7, 1.7);
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(15, 15, 14, 0, 7); x.fill();
+  x.strokeStyle = '#064e43'; x.lineWidth = 3; x.lineCap = 'round'; x.stroke(new Path2D('M3 18c5-3 9 3 14 0s8-4 10-2'));
+  x.fillStyle = '#ff6a13'; x.beginPath(); x.arc(15, 10, 4, 0, 7); x.fill();
+  x.restore();
+  x.font = '700 46px "Barlow Condensed", Inter, sans-serif'; x.textBaseline = 'middle';
+  x.fillStyle = '#fff'; x.fillText('Arena', 136, 82);
+  x.fillStyle = '#ff6a13'; x.fillText('Norte', 136 + x.measureText('Arena ').width, 82);
+  // escudo
+  if (crest) {
+    const box = 330, s = Math.min(box / crest.width, box / crest.height), w = crest.width * s, h = crest.height * s;
+    x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.arc(W - 240, H / 2, 215, 0, 7); x.fill();
+    x.drawImage(crest, W - 240 - w / 2, H / 2 - h / 2, w, h);
+  }
+  // etiqueta e título
+  const maxW = crest ? 700 : 1040;
+  let y = 190;
+  const tag = $('ntag').value.trim().toUpperCase();
+  x.textBaseline = 'alphabetic';
+  if (tag) { x.font = '700 28px Inter, sans-serif'; x.fillStyle = '#ff6a13'; x.fillText(tag, 72, y); y += 24; }
+  const title = $('ntitle').value.trim() || 'Título da notícia';
+  let size = 96, lines;
+  do { x.font = `700 ${size}px "Barlow Condensed", Inter, sans-serif`; lines = wrap(x, title, maxW); size -= 4; } while (lines.length > 4 && size > 50);
+  if (lines.length > 4) { lines = lines.slice(0, 4); lines[3] = lines[3].replace(/\s*\S*$/, '') + '…'; }
+  size += 4;
+  x.fillStyle = '#fff';
+  lines.forEach((l, i) => x.fillText(l, 72, y + size * (i + 1) * 1.0));
+  x.font = '500 24px Inter, sans-serif'; x.fillStyle = '#b9ccc6';
+  x.fillText('Futebol da Região Norte', 72, H - 50);
+  return canvasBlob(c, 0.86);
+}
+
+let tPrev;
+async function showCover() {
+  $('crm').hidden = cov.auto;
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+  if (cov.photo) { previewUrl = URL.createObjectURL(cov.photo); $('cprev').src = previewUrl; return; }
+  if (!cov.auto && cov.image) { $('cprev').src = '/img/' + cov.image + '.jpg'; $('cstate').textContent = 'Foto enviada.'; return; }
+  $('cstate').textContent = 'Sem foto: capa automática (atualiza ao salvar).';
+  previewUrl = URL.createObjectURL(await renderAuto()); $('cprev').src = previewUrl;
+}
+const refreshAuto = () => { if (!cov.auto) return; clearTimeout(tPrev); tPrev = setTimeout(showCover, 400); };
+$('ntitle').addEventListener('input', refreshAuto);
+$('ntag').addEventListener('input', refreshAuto);
+$('cfile').addEventListener('change', async () => {
+  const f = $('cfile').files[0]; if (!f) return;
+  try {
+    const { blob, small } = await toJpeg(f);
+    cov.photo = blob; cov.auto = false;
+    $('cstate').textContent = (small ? 'Foto pequena: pode ficar borrada. ' : 'Foto pronta. ') + 'Informe o crédito e salve.';
+    showCover(); $('ncred').focus();
+  } catch (e) { msg($('nmsg'), e.message, 'err'); }
+});
+$('crm').addEventListener('click', () => { cov.photo = null; cov.auto = true; $('cfile').value = ''; $('ncred').value = ''; showCover(); });
+
+async function setCrest(league, team) {
+  $('clg2').value = league ? String(league) : '';
+  await loadCrestTeams(team);
+}
+async function loadCrestTeams(team) {
+  const lg = $('clg2').value;
+  $('cteam').hidden = !lg;
+  if (!lg) { $('cteam').innerHTML = ''; return refreshAuto(); }
+  try {
+    const t = await call('/api/admin/teams?league=' + lg);
+    $('cteam').innerHTML = '<option value="">Escolha o clube</option>' + t.teams.map(x => `<option value="${esc(x.id)}">${esc(x.name || x.apiName)}</option>`).join('');
+    if (team) $('cteam').value = String(team);
+  } catch (e) { $('cteam').innerHTML = `<option value="">${esc(ERR[e.code] || 'Erro ao carregar clubes')}</option>`; }
+  refreshAuto();
+}
+$('clg2').addEventListener('change', () => loadCrestTeams());
+$('cteam').addEventListener('change', refreshAuto);
 
 // ---------- rascunho com IA ----------
 async function aiStatus() {
@@ -120,7 +261,7 @@ function useDraft({ result: d, usedTable }) {
   fill(null);
   $('ntitle').value = d.title; $('ntag').value = d.tag; $('nsum').value = d.summary; $('nbody').value = d.body;
   $('nsrc').value = d.sourceName; $('nurl').value = d.sourceUrl;
-  $('ftitle').textContent = 'Nova notícia (rascunho da IA)';
+  $('ftitle').textContent = 'Nova notícia (rascunho da IA)'; refreshAuto();
   const li = a => a.map(x => `<li>${esc(x)}</li>`).join('');
   $('ainfo').innerHTML = `<p class="hint">Confira cada fato abaixo contra a fonte antes de publicar.${usedTable ? ' A tabela do site foi usada como contexto.' : ''}</p>
     <h3>Fatos usados</h3><ul>${li(d.facts)}</ul>${d.check.length ? `<h3>Conferir antes de publicar</h3><ul class="warn">${li(d.check)}</ul>` : ''}`;
@@ -137,6 +278,7 @@ async function loadComps() {
     fixes = f;
     const states = competitions.filter(c => c.kind === 'state');
     $('alg').innerHTML = '<option value="">Nenhuma</option>' + competitions.map(c => `<option value="${esc(c.id)}">${esc(c.name.replace('Serie', 'Série'))}${c.uf ? ` (${esc(c.uf)})` : ''}</option>`).join('');
+    $('clg2').innerHTML = '<option value="">Sem escudo</option>' + states.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.uf)})</option>`).join('');
     $('clg').innerHTML = states.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.uf)})</option>`).join('');
     loadTeams();
   } catch (e) { msg($('cmsg'), ERR[e.code] || 'Erro ao carregar competições.', 'err'); }

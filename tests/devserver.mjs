@@ -7,23 +7,27 @@ process.env.API_FOOTBALL_KEY = process.env.MOCK_NOKEY ? '' : 'teste';
 process.env.ADMIN_PASSWORD ||= 'senha-teste-123';
 const realFetch = globalThis.fetch;
 const mf = mockFetch(todayIn());
-globalThis.fetch = (u, o) => String(u).startsWith('https://v3.football') ? mf(u, o) : realFetch(u, o);
+// Escudos: arquivo local de teste (MOCK_CREST), sem acessar a internet
+const crest = process.env.MOCK_CREST ? await readFile(process.env.MOCK_CREST) : null;
+globalThis.fetch = (u, o) => String(u).startsWith('https://v3.football') ? mf(u, o)
+  : String(u).startsWith('https://media.api-sports.io') ? Promise.resolve(crest ? new Response(crest, { headers: { 'content-type': 'image/png' } }) : new Response('', { status: 404 }))
+  : realFetch(u, o);
 // Armazenamento em memória e IA FICTÍCIA (não chama a Anthropic)
 const kv = new Map();
-globalThis.__arenaStore = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)), delete: async k => kv.delete(k) };
+globalThis.__arenaStore = { get: async (k, o) => kv.has(k) ? (o?.type === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)), set: async (k, v) => kv.set(k, v), delete: async k => kv.delete(k) };
 process.env.ANTHROPIC_API_KEY ||= 'teste';
 const { createDrafter, runJob } = await import('../src/draft.mjs');
 const { fakeClient } = await import('./fakeai.mjs');
 const drafter = createDrafter({ client: fakeClient(1500) });
 const { default: handler } = await import('../netlify/functions/api.mjs');
-const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', jpg: 'image/jpeg' };
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia/')) {
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia/') || url.pathname.startsWith('/img/')) {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);
     const r = await handler(new Request(url, { method: req.method, headers: req.headers, body }));
-    res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(await r.text()); return;
+    res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer())); return;
   }
   if (url.pathname === '/.netlify/functions/draft-background') {
     const chunks = []; for await (const c of req) chunks.push(c);

@@ -4,8 +4,9 @@ import { timingSafeEqual, createHash } from 'node:crypto';
 import { createCore, ApiError, todayIn } from '../../src/core.mjs';
 import { createNews, articleHtml } from '../../src/news.mjs';
 import { jobKey, validId } from '../../src/draft.mjs';
+import { createImages } from '../../src/images.mjs';
 
-let core, news, store;
+let core, news, images, store;
 const LIVE_TTL = Number(process.env.LIVE_TTL || 120); // segundos de cache dos jogos de hoje
 
 function reply(body, status, ttl) {
@@ -32,6 +33,7 @@ async function init() {
   try { const { getStore } = await import('@netlify/blobs'); store = globalThis.__arenaStore || getStore('arena-cache'); } catch {}
   core = createCore({ key: process.env.API_FOOTBALL_KEY, store });
   news = createNews({ store });
+  images = createImages({ store });
 }
 
 export default async (req) => {
@@ -45,6 +47,14 @@ export default async (req) => {
     return new Response(articleHtml(n, url.origin), { headers: {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
+  }
+
+  // Imagem de capa (endereço nunca muda: cache de 1 ano)
+  if (url.pathname.startsWith('/img/')) {
+    const buf = await images.load(url.pathname.slice(5).replace(/\.jpg$/, ''));
+    if (!buf) return new Response('Not found', { status: 404 });
+    return new Response(buf, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable',
+      'netlify-cdn-cache-control': 'public, durable, s-maxage=31536000, immutable' } });
   }
 
   const route = url.pathname.replace(/^\/api\/?/, '');
@@ -77,10 +87,26 @@ export default async (req) => {
       if (a === 'login') return reply({ ok: true }, 200);
       if (a === 'news' && req.method === 'GET') return reply({ news: await news.all() }, 200);
       if (a === 'news' && req.method === 'POST') {
-        try { return reply({ item: await news.upsert(await req.json()) }, 200); }
+        try {
+          const { item, replacedImage } = await news.upsert(await req.json());
+          if (replacedImage) await images.remove(replacedImage);
+          return reply({ item }, 200);
+        }
         catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message }, 400); throw e; }
       }
-      if (a === 'news' && req.method === 'DELETE') { await news.remove(url.searchParams.get('id')); return reply({ ok: true }, 200); }
+      if (a === 'news' && req.method === 'DELETE') { await images.remove(await news.remove(url.searchParams.get('id'))); return reply({ ok: true }, 200); }
+      if (a === 'image' && req.method === 'POST') {
+        try { return reply({ id: await images.save(await req.arrayBuffer()) }, 200); }
+        catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message }, 400); throw e; }
+      }
+      if (a === 'logo') {
+        // Escudo do clube pela mesma origem do painel (o navegador só deixa desenhar na capa assim)
+        const id = url.searchParams.get('id');
+        if (!/^\d{1,7}$/.test(id || '')) return reply({ error: 'invalid' }, 400);
+        const r = await fetch(`https://media.api-sports.io/football/teams/${id}.png`);
+        if (!r.ok) return reply({ error: 'not_found' }, 404);
+        return new Response(await r.arrayBuffer(), { headers: { 'content-type': r.headers.get('content-type') || 'image/png', 'cache-control': 'private, max-age=86400' } });
+      }
       if (a === 'draft') {
         // Sem id: diz se a IA está configurada. Com id: estado do rascunho em produção.
         const id = url.searchParams.get('id');
@@ -105,4 +131,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/*', '/noticia/*'] };
+export const config = { path: ['/api/*', '/noticia/*', '/img/*'] };

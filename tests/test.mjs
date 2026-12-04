@@ -79,10 +79,10 @@ console.log('ok: todos os testes passaram');
   const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
   const n = createNews({ store });
   await assert.rejects(n.upsert({ title: 'curto', body: 'x' }), e => e.code === 'invalid');
-  const a = await n.upsert({ title: 'Remo anuncia volante para 2027', body: 'Primeiro parágrafo com <script>alert(1)</script> fatos.\n\nSegundo parágrafo da notícia.', status: 'draft' });
+  const { item: a } = await n.upsert({ title: 'Remo anuncia volante para 2027', body: 'Primeiro parágrafo com <script>alert(1)</script> fatos.\n\nSegundo parágrafo da notícia.', status: 'draft' });
   assert.equal((await n.published()).length, 0, 'rascunho não aparece');
   await n.upsert({ ...a, status: 'published' });
-  const b = await n.upsert({ title: 'Remo anuncia volante para 2027', body: 'Outra notícia com o mesmo título, texto suficiente.', status: 'published' });
+  const { item: b } = await n.upsert({ title: 'Remo anuncia volante para 2027', body: 'Outra notícia com o mesmo título, texto suficiente.', status: 'published' });
   assert.equal(b.slug, 'remo-anuncia-volante-para-2027-2', 'slug único');
   const html = articleHtml(await n.bySlug(a.slug), 'https://x');
   assert.ok(!html.includes('<script>alert'), 'texto escapado');
@@ -138,4 +138,35 @@ console.log('ok: todos os testes passaram');
   // id inválido é ignorado
   await runJob({ store, drafter: d, input: { id: '../x', text: 'y'.repeat(100) } });
   console.log('ok: rascunho com IA');
+}
+// Capas: imagem guardada, foto exige crédito, troca apaga a antiga, página com og:image
+{
+  const { createImages } = await import('../src/images.mjs');
+  const { createNews, articleHtml } = await import('../src/news.mjs');
+  const kv = new Map();
+  const store = { get: async (k, o) => kv.has(k) ? (o?.type === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null,
+    setJSON: async (k, v) => kv.set(k, JSON.stringify(v)), set: async (k, v) => kv.set(k, v), delete: async k => kv.delete(k) };
+  const im = createImages({ store });
+  const jpg = new Uint8Array(5000); jpg.set([0xff, 0xd8, 0xff]);
+  await assert.rejects(im.save(new Uint8Array(5000)), e => e.code === 'invalid', 'só JPEG');
+  await assert.rejects(im.save(new Uint8Array(800 * 1024).fill(0xff)), e => e.code === 'invalid', 'tamanho máximo');
+  const id = await im.save(jpg);
+  assert.equal((await im.load(id)).byteLength, 5000);
+  assert.equal(await im.load('../fixes'), null);
+  const n = createNews({ store });
+  const base = { title: 'Paysandu vence clássico e assume a ponta', body: 'Texto suficiente para a notícia de teste do clássico.', status: 'published' };
+  await assert.rejects(n.upsert({ ...base, image: id }), e => e.code === 'invalid' && /crédito/.test(e.message), 'foto sem crédito');
+  const { item } = await n.upsert({ ...base, image: id, imageCredit: 'Fulano/Paysandu' });
+  let html = articleHtml(await n.bySlug(item.slug), 'https://x');
+  assert.ok(html.includes(`og:image" content="https://x/img/${id}.jpg"`));
+  assert.ok(html.includes('Foto: Fulano/Paysandu'));
+  const id2 = await im.save(jpg);
+  const r = await n.upsert({ ...item, image: id2, imageAuto: true, imageCredit: '' });
+  assert.equal(r.replacedImage, id, 'avisa qual imagem apagar');
+  html = articleHtml(await n.bySlug(item.slug), 'https://x');
+  assert.ok(!html.includes('<figure'), 'capa automática não aparece dentro da matéria');
+  const { item: semCapa } = await n.upsert({ ...base, title: 'Notícia antiga sem capa nenhuma' });
+  assert.ok(articleHtml(await n.bySlug(semCapa.slug), 'https://x').includes('https://x/og.jpg'), 'imagem padrão');
+  assert.equal(await n.remove(item.id), id2, 'exclusão devolve a imagem para apagar');
+  console.log('ok: capas');
 }

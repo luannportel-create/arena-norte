@@ -23,7 +23,8 @@ export function createNews({ store, now = () => Date.now() }) {
   }
 
   const pub = n => ({ id: n.id, slug: n.slug, title: n.title, summary: n.summary, body: n.body, tag: n.tag,
-    sourceName: n.sourceName, sourceUrl: n.sourceUrl, publishedAt: n.publishedAt, updatedAt: n.updatedAt });
+    sourceName: n.sourceName, sourceUrl: n.sourceUrl, publishedAt: n.publishedAt, updatedAt: n.updatedAt,
+    image: n.image || '', imageCredit: n.imageCredit || '', imageAuto: !!n.imageAuto, coverLeague: n.coverLeague || null, coverTeam: n.coverTeam || null });
 
   async function published(limit = 30) {
     return (await all()).filter(n => n.status === 'published')
@@ -43,8 +44,13 @@ export function createNews({ store, now = () => Date.now() }) {
     let url = clean(input.sourceUrl, 500);
     if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
     const status = input.status === 'published' ? 'published' : 'draft';
+    const image = /^[a-f0-9]{24}$/.test(String(input.image || '')) ? input.image : '';
+    const imageAuto = !!(image && input.imageAuto);
+    const imageCredit = clean(input.imageCredit, 100);
+    if (image && !imageAuto && !imageCredit) throw Object.assign(new Error('Informe o crédito da foto.'), { code: 'invalid' });
     const t = now();
     let n = input.id && list.find(x => x.id === input.id);
+    const oldImage = n?.image || '';
     if (!n) {
       n = { id: t.toString(36) + Math.random().toString(36).slice(2, 7), createdAt: t };
       list.push(n);
@@ -58,15 +64,20 @@ export function createNews({ store, now = () => Date.now() }) {
       title, body, status, updatedAt: t,
       summary: clean(input.summary, 300) || body.split('\n')[0].slice(0, 220),
       tag: clean(input.tag, 40), sourceName: clean(input.sourceName, 80), sourceUrl: url,
+      image, imageAuto, imageCredit: imageAuto ? '' : imageCredit,
+      coverLeague: Number(input.coverLeague) || null, coverTeam: Number(input.coverTeam) || null,
     });
     if (status === 'published' && !n.publishedAt) n.publishedAt = t;
     if (status === 'draft') n.publishedAt = null;
     await save(list);
-    return n;
+    return { item: n, replacedImage: oldImage && oldImage !== n.image ? oldImage : '' };
   }
 
   async function remove(id) {
-    await save((await all()).filter(x => x.id !== id));
+    const list = await all();
+    const n = list.find(x => x.id === id);
+    await save(list.filter(x => x.id !== id));
+    return n?.image || '';
   }
 
   return { all, published, bySlug, upsert, remove };
@@ -80,7 +91,10 @@ export function articleHtml(n, origin) {
   const url = `${origin}/noticia/${encodeURIComponent(n.slug)}`;
   const paras = n.body.split(/\n\s*\n/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('\n');
   const src = n.sourceName ? `<p class="fonte">Com informações de ${n.sourceUrl ? `<a href="${esc(n.sourceUrl)}" rel="nofollow noopener" target="_blank">${esc(n.sourceName)}</a>` : esc(n.sourceName)}.</p>` : '';
-  const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: n.title, description: n.summary,
+  const img = n.image ? `${origin}/img/${n.image}.jpg` : `${origin}/og.jpg`;
+  const photo = n.image && !n.imageAuto
+    ? `<figure class="cover"><img src="/img/${esc(n.image)}.jpg" width="1200" height="675" alt="">${n.imageCredit ? `<figcaption>Foto: ${esc(n.imageCredit)}</figcaption>` : ''}</figure>` : '';
+  const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: n.title, description: n.summary, image: [img],
     datePublished: new Date(n.publishedAt).toISOString(), dateModified: new Date(n.updatedAt).toISOString(),
     publisher: { '@type': 'Organization', name: 'Arena Norte' }, mainEntityOfPage: url }).replace(/</g, '\\u003c');
   return `<!DOCTYPE html>
@@ -90,7 +104,8 @@ export function articleHtml(n, origin) {
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="article"><meta property="og:site_name" content="Arena Norte">
 <meta property="og:title" content="${esc(n.title)}"><meta property="og:description" content="${esc(n.summary)}">
-<meta property="og:url" content="${esc(url)}"><meta name="twitter:card" content="summary">
+<meta property="og:url" content="${esc(url)}"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="${n.image ? 675 : 630}">
 <script type="application/ld+json">${ld}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -104,6 +119,7 @@ ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}
 <h1 class="hd">${esc(n.title)}</h1>
 <p class="lead">${esc(n.summary)}</p>
 <p class="meta">Publicado em ${esc(when(n.publishedAt))}${n.updatedAt - n.publishedAt > 60e3 ? ` · atualizado em ${esc(when(n.updatedAt))}` : ''}</p>
+${photo}
 <div class="body">${paras}</div>
 ${src}
 <p><a class="back" href="/">← Placar e tabelas</a></p>

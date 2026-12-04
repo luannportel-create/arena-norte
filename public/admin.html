@@ -68,6 +68,23 @@
         </div>
         <label for="nurl">Link da fonte</label>
         <input id="nurl" maxlength="500" inputmode="url" placeholder="https://">
+        <fieldset class="cov">
+          <legend>Capa <span class="hint">(aparece no site e na prévia do WhatsApp/Google)</span></legend>
+          <div class="covrow">
+            <img id="cprev" alt="Prévia da capa" width="1200" height="675">
+            <div class="covside">
+              <p class="hint" id="cstate">Sem foto: a capa automática é gerada ao salvar.</p>
+              <label class="btn ghost filebtn">Enviar foto<input type="file" id="cfile" accept="image/*"></label>
+              <button type="button" class="linkbtn" id="crm" hidden>Remover foto</button>
+            </div>
+          </div>
+          <div class="two">
+            <div><label for="ncred">Crédito da foto <span class="hint">(obrigatório com foto)</span></label><input id="ncred" maxlength="100" placeholder="Ex.: Samara Miranda/Remo"></div>
+            <div><label for="clg2">Escudo na capa automática</label>
+              <div class="pair"><select id="clg2" aria-label="Campeonato do escudo"><option value="">Sem escudo</option></select><select id="cteam" aria-label="Clube do escudo" hidden></select></div></div>
+          </div>
+          <p class="hint">Use só fotos suas, de divulgação oficial do clube ou com autorização. Nunca copie foto de outro portal.</p>
+        </fieldset>
         <label for="nsum">Resumo <span class="hint">(aparece na prévia do WhatsApp e no Google)</span></label>
         <textarea id="nsum" rows="2" maxlength="300"></textarea>
         <label for="nbody">Texto <span class="hint">(separe os parágrafos com uma linha em branco)</span></label>
