@@ -1,0 +1,150 @@
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TZ = 'America/Manaus';
+const LIVE = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT', 'SUSP']);
+const DONE = new Set(['FT', 'AET', 'PEN']);
+const todayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const hhmm = iso => new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+const dayName = s => {
+  const t = todayStr();
+  if (s === t) return 'Hoje';
+  if (s === addDays(t, -1)) return 'Ontem';
+  if (s === addDays(t, 1)) return 'Amanhã';
+  const [y, m, d] = s.split('-').map(Number);
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d)));
+};
+const MSG = {
+  missing_key: 'Chave da API não configurada no Netlify (variável API_FOOTBALL_KEY).',
+  api: 'A API de dados recusou a consulta (limite do plano ou temporada não liberada).',
+  api_http: 'A API de dados está fora do ar no momento.',
+};
+const errText = e => MSG[e?.error] || 'Não foi possível carregar os dados agora.';
+
+async function get(path) {
+  const r = await fetch(path);
+  const j = await r.json().catch(() => ({ error: 'internal' }));
+  if (!r.ok) throw j;
+  return j;
+}
+
+const st = { comps: [], date: todayStr(), filter: 'Todos', league: null, groups: [], timer: null };
+const logo = (src, alt = '') => src ? `<img class="lg" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" width="18" height="18">` : '';
+
+function status(g) {
+  if (LIVE.has(g.status)) return { t: g.status === 'HT' ? 'Intervalo' : (g.elapsed != null ? g.elapsed + "'" : 'Ao vivo'), live: true };
+  if (DONE.has(g.status)) return { t: g.status === 'PEN' ? 'Pên.' : 'Enc.' };
+  return { t: { PST: 'Adiado', CANC: 'Cancel.', ABD: 'Abandon.', TBD: 'A definir', WO: 'W.O.', AWD: 'Decisão' }[g.status] || hhmm(g.date) };
+}
+const won = (g, side) => g.goals.home != null && (side === 'home' ? g.goals.home > g.goals.away : g.goals.away > g.goals.home);
+
+function renderStrip(groups) {
+  const games = groups.flatMap(gr => gr.games.map(g => ({ g, c: gr.comp })));
+  $('strip').innerHTML = games.length ? games.map(({ g, c }) => {
+    const s = status(g);
+    return `<div class="mc"><div class="c"><span>${esc(c.name)}</span><span class="${s.live ? 'live' : ''}">${esc(s.t)}</span></div>
+      <div class="r"><span>${logo(g.home.logo)}${esc(g.home.name)}</span><span class="s">${esc(g.goals.home ?? '')}</span></div>
+      <div class="r"><span>${logo(g.away.logo)}${esc(g.away.name)}</span><span class="s">${esc(g.goals.away ?? '')}</span></div></div>`;
+  }).join('') : '<p class="empty">Nenhum jogo de clubes do Norte hoje.</p>';
+}
+
+function renderGames() {
+  const groups = st.groups;
+  const names = ['Todos', ...groups.map(g => g.comp.name)];
+  if (!names.includes(st.filter)) st.filter = 'Todos';
+  $('filt').innerHTML = groups.length > 1 ? names.map(n => `<button class="fbtn" aria-pressed="${n === st.filter}" data-c="${esc(n)}">${esc(n)}</button>`).join('') : '';
+  const shown = groups.filter(g => st.filter === 'Todos' || g.comp.name === st.filter);
+  $('games').innerHTML = shown.length ? shown.map(gr => `<div class="comp">${logo(gr.comp.logo)}${esc(gr.comp.name)}${gr.comp.uf ? ' · ' + esc(gr.comp.uf) : ''}<span>${esc(gr.games[0]?.round || '')}</span></div>` +
+    gr.games.map(g => {
+      const s = status(g);
+      return `<div class="gm"><span class="h ${s.live ? 'live' : ''}">${esc(s.t)}</span>
+        <div class="tm"><div class="${won(g, 'home') ? 'win' : ''}">${logo(g.home.logo)}${esc(g.home.name)}</div><div class="${won(g, 'away') ? 'win' : ''}">${logo(g.away.logo)}${esc(g.away.name)}</div></div>
+        <div class="sc s"><span>${esc(g.goals.home ?? '-')}</span><span>${esc(g.goals.away ?? '-')}</span></div>
+        ${g.venue ? `<div class="v">${esc(g.venue)}${g.city ? ', ' + esc(g.city) : ''}</div>` : ''}</div>`;
+    }).join('')).join('')
+    : `<p class="empty">Nenhum jogo de clubes do Norte em ${esc(dayName(st.date).toLowerCase())}.</p>`;
+}
+
+async function loadGames(quiet) {
+  $('dname').textContent = dayName(st.date);
+  $('date').value = st.date;
+  $('today').hidden = st.date === todayStr();
+  if (!quiet) $('games').innerHTML = '<p class="empty">Carregando…</p>';
+  try {
+    const d = await get('/api/fixtures?date=' + st.date);
+    st.groups = d.groups;
+    renderGames();
+    if (st.date === todayStr()) renderStrip(d.groups);
+    const live = d.groups.some(g => g.games.some(x => LIVE.has(x.status)));
+    $('upd').textContent = 'Atualizado às ' + hhmm(new Date().toISOString()) + (live ? ' · ao vivo' : '');
+    clearTimeout(st.timer);
+    if (live && st.date === todayStr()) st.timer = setTimeout(() => loadGames(true), 60000);
+  } catch (e) {
+    $('games').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
+  }
+}
+
+async function loadStrip() {
+  if (st.date === todayStr()) return; // loadGames já preenche
+  try { renderStrip((await get('/api/fixtures?date=' + todayStr())).groups); }
+  catch (e) { $('strip').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`; }
+}
+
+const PT = [[/relegation/i, 'Rebaixamento'], [/promotion/i, 'Classificação'], [/next round/i, 'Próxima fase'], [/semi/i, 'Semifinal'], [/quarter/i, 'Quartas de final'], [/final/i, 'Final'], [/libertadores/i, 'Libertadores'], [/sudamericana/i, 'Sul-Americana']];
+const ptDesc = d => (PT.find(([r]) => r.test(d)) || [0, d])[1];
+const mark = d => /relegat|rebaix/i.test(d) ? 'z' : /promot|next|round|semi|quart|final|libertad|sudam|qualif|classif/i.test(d) ? 'q' : '';
+
+async function loadStand() {
+  const box = $('stand');
+  if (!st.league) { box.innerHTML = '<p class="empty">Nenhuma competição com tabela disponível.</p>'; return; }
+  box.innerHTML = '<p class="empty">Carregando…</p>';
+  try {
+    const d = await get('/api/standings?league=' + st.league);
+    if (!d.groups.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(d.comp.name)} ${esc(d.season)} ainda não publicada.</p>`; return; }
+    const descs = new Map();
+    const html = d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(gr.name)}</div>` : '') +
+      `<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th class="hm">V</th><th class="hm">E</th><th class="hm">D</th><th>SG</th></tr></thead><tbody>` +
+      gr.rows.map(r => {
+        const m = mark(r.desc); if (m && r.desc) descs.set(ptDesc(r.desc), m);
+        return `<tr class="${d.comp.kind === 'national' && r.team.north ? 'n' : ''}"><td><span class="pos ${m}" title="${esc(ptDesc(r.desc))}">${esc(r.rank)}</span></td>
+          <td><span class="tn">${logo(r.team.logo)}${esc(r.team.name)}</span></td><td class="s">${esc(r.points)}</td><td>${esc(r.played)}</td>
+          <td class="hm">${esc(r.win)}</td><td class="hm">${esc(r.draw)}</td><td class="hm">${esc(r.lose)}</td><td>${r.diff > 0 ? '+' : ''}${esc(r.diff)}</td></tr>`;
+      }).join('') + '</tbody></table></div>').join('');
+    const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
+      (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
+    box.innerHTML = html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
+  } catch (e) {
+    box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
+  }
+}
+
+async function loadComps() {
+  try {
+    const d = await get('/api/competitions');
+    st.comps = d.competitions.filter(c => c.standings);
+    $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
+    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${esc(c.name)}</a>`).join('');
+    st.league = st.comps[0]?.id ?? null;
+    loadStand();
+  } catch (e) {
+    $('stand').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
+  }
+}
+
+$('prev').addEventListener('click', () => { st.date = addDays(st.date, -1); loadGames(); });
+$('next').addEventListener('click', () => { st.date = addDays(st.date, 1); loadGames(); });
+$('today').addEventListener('click', () => { st.date = todayStr(); loadGames(); });
+$('date').addEventListener('change', e => { if (e.target.value) { st.date = e.target.value; loadGames(); } });
+$('filt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.filter = b.dataset.c; renderGames(); } });
+$('league').addEventListener('change', e => { st.league = Number(e.target.value); loadStand(); });
+$('nav').addEventListener('click', e => {
+  const a = e.target.closest('a[data-l]'); if (!a) return;
+  st.league = Number(a.dataset.l); $('league').value = a.dataset.l; loadStand();
+  $('tabela').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+});
+
+loadComps();
+loadGames();
+loadStrip();
+}

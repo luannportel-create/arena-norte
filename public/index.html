@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arena Norte | Placar e tabelas do futebol do Norte</title>
+<meta name="description" content="Placar ao vivo, jogos e tabelas dos estaduais da Região Norte e dos clubes do Norte nas competições da CBF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="w top">
+    <a class="logo hd" href="/" aria-label="Arena Norte, início">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#fff"/><path d="M3 18c5-3 9 3 14 0s8-4 10-2" stroke="#064e43" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="10" r="4" fill="#ff6a13"/></svg>
+      Arena <b>Norte</b>
+    </a>
+    <span class="upd" id="upd" aria-live="polite"></span>
+  </div>
+  <nav class="cats" aria-label="Competições"><div class="w" id="nav"><a class="on" href="#jogos">Jogos</a><a href="#tabela">Tabelas</a></div></nav>
+</header>
+
+<div class="strip" aria-label="Jogos de hoje"><div class="w" id="strip"><p class="empty">Carregando jogos de hoje…</p></div></div>
+
+<main class="w main">
+  <section id="jogos">
+    <div class="sech">
+      <h1 class="hd">Jogos</h1>
+      <div class="dnav">
+        <button class="ib" id="prev" aria-label="Dia anterior">‹</button>
+        <label class="dlab" for="date"><span id="dname">Hoje</span><input type="date" id="date"></label>
+        <button class="ib" id="next" aria-label="Próximo dia">›</button>
+        <button class="fbtn" id="today">Hoje</button>
+      </div>
+    </div>
+    <div class="box">
+      <div class="filt" id="filt"></div>
+      <div id="games"><p class="empty">Carregando…</p></div>
+    </div>
+    <div class="spon">Placar ao vivo oferecido por <b>espaço para patrocinador</b></div>
+  </section>
+
+  <aside id="tabela">
+    <div class="sech">
+      <h2 class="hd">Tabela</h2>
+      <select id="league" aria-label="Competição"></select>
+    </div>
+    <div class="box" id="stand"><p class="empty">Carregando…</p></div>
+  </aside>
+</main>
+
+<footer>
+  <div class="w fg">
+    <div><div class="logo hd">Arena <b>Norte</b></div><p>Placar e tabelas do futebol da Região Norte. Manaus, Amazonas.</p></div>
+    <div><h4>Estaduais</h4><p>Amazonense, Paraense, Roraimense, Acreano, Amapaense, Rondoniense, Tocantinense</p></div>
+    <div><h4>CBF</h4><p>Séries A, B, C e D, Copa do Brasil e Copa Verde, com os clubes do Norte</p></div>
+  </div>
+  <div class="w"><p class="src">Dados esportivos: API-Football. Horários de Manaus (UTC−4).</p></div>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

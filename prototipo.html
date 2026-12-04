@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arena Norte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday sports portal: fast, dense, scannable, like a matchday paper
+   IDEA the regional sports section of a newspaper crossed with a live scores app
+   PICTURE a riverside stadium at dusk, floodlights over the Rio Negro, with the top story set on it
+   COLOUR white ground, river-forest green #064e43 dominant, tucumã orange #ff6a13 accent, ink #0e1a17
+   TYPE Barlow Condensed 700 for headlines and scores + Inter for text
+   LAYOUT nav, live match strip, hero scene + side headlines, then news grid beside a matches/standings column; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1210);--ink:light-dark(#0e1a17,#e8efec);--mut:light-dark(#5b6b66,#93a39e);--line:light-dark(#e3e9e7,#1f2c29);--card:light-dark(#f4f7f6,#121c19);--g:#064e43;--g2:light-dark(#0a7a5f,#22b58c);--o:#ff6a13}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+a:hover h3,a:hover .t{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.w{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.hd{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05}
+header{background:var(--g);color:#fff;position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;gap:20px;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-size:28px;white-space:nowrap}
+.logo b{color:var(--o)}
+.srch{margin-left:auto;display:flex;align-items:center;background:rgba(255,255,255,.12);border-radius:22px;padding:0 14px;height:40px;width:min(320px,40vw)}
+.srch input{all:unset;font-size:16px;width:100%;color:#fff}
+.srch input::placeholder{color:rgba(255,255,255,.7)}
+nav.cats{background:#043a32;overflow-x:auto;scrollbar-width:none}
+nav.cats .w{display:flex;gap:4px}
+nav.cats a{flex:none;padding:12px 12px;font-size:14px;font-weight:600;color:rgba(255,255,255,.85);border-bottom:3px solid transparent}
+nav.cats a.on,nav.cats a:hover{color:#fff;border-color:var(--o)}
+.strip{border-bottom:1px solid var(--line);background:var(--card)}
+.strip .w{display:flex;gap:10px;overflow-x:auto;padding-block:12px;scroll-snap-type:x mandatory}
+.mc{flex:none;scroll-snap-align:start;width:200px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.mc .c{font-size:12px;color:var(--mut);display:flex;justify-content:space-between}
+.mc .r{display:flex;justify-content:space-between;align-items:center;gap:8px;line-height:1.7}
+.mc .r span:first-child{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc .s{font-weight:700;font-variant-numeric:tabular-nums}
+.live{color:var(--o);font-weight:700}
+.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--o);margin-right:5px;vertical-align:1px;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.live::before{animation:none}}
+.crest{width:18px;height:18px;border-radius:50%;flex:none;display:inline-grid;place-items:center;font-size:9px;font-weight:800;color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;padding-block:24px}
+.big{position:relative;border-radius:14px;overflow:hidden;min-height:440px;color:#fff;display:flex;align-items:flex-end;background:#0b2a2a}
+.big svg{position:absolute;inset:0;width:100%;height:100%}
+.big .tx{position:relative;padding:28px;background:linear-gradient(transparent,rgba(4,20,18,.92) 45%);width:100%}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:var(--o);margin-bottom:6px}
+.big h2{font-size:clamp(30px,4vw,46px);margin:0 0 8px;text-wrap:balance}
+.big p{margin:0;max-width:60ch;color:#d6e4e0}
+.side{display:grid;gap:16px;align-content:start}
+.side a{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.side a:last-child{border:0}
+.th{aspect-ratio:1;border-radius:8px;overflow:hidden}
+.th svg{width:100%;height:100%;display:block}
+.side h3{font-size:16px;line-height:1.3;margin:2px 0 0;font-weight:700}
+.side .tag{margin:0;font-size:12px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px;padding-block:8px 40px}
+h2.sec{font-size:30px;margin:0 0 14px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h2.sec a{font-family:Inter,sans-serif;font-size:14px;font-weight:600;color:var(--g2)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.card .th{aspect-ratio:16/9;margin-bottom:10px}
+.card h3{font-size:19px;line-height:1.25;margin:0 0 6px}
+.card p{margin:0;color:var(--mut);font-size:15px}
+.meta{font-size:13px;color:var(--mut);margin-top:6px}
+.box{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:28px}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;font:600 15px Inter,sans-serif;color:var(--mut);background:none;border:0;border-bottom:3px solid transparent;min-height:46px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--o)}
+.tabs button:focus-visible,.fbtn:focus-visible{outline:2px solid var(--o);outline-offset:-2px}
+.comp{background:var(--card);padding:8px 14px;font-size:13px;font-weight:700;display:flex;justify-content:space-between}
+.comp span{color:var(--mut);font-weight:500}
+.gm{display:grid;grid-template-columns:52px minmax(0,1fr) 34px;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:15px}
+.gm .h{font-size:13px;color:var(--mut);white-space:nowrap}
+.gm .h.live{color:var(--o)}
+.gm .tm{display:grid;gap:2px}
+.gm .tm div{display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.gm .sc{display:grid;gap:2px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.gm .win{font-weight:700}
+.filt{display:flex;gap:6px;flex-wrap:wrap;padding:12px 14px 4px}
+.fbtn{font:600 13px Inter,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:18px;padding:0 12px;min-height:34px;cursor:pointer}
+.fbtn[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;text-align:right;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--mut);font-weight:600}
+td:nth-child(2),th:nth-child(2){text-align:left}
+td:first-child,th:first-child{width:30px;text-align:center}
+tr+tr td{border-top:1px solid var(--line)}
+.pos{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;font-size:12px;font-weight:700}
+.q{background:var(--g2);color:#fff}
+.z{background:#c62828;color:#fff}
+.tn{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.leg{display:flex;gap:16px;font-size:12px;color:var(--mut);padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.band2{background:var(--g);color:#fff}
+.band2 .w{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding-block:32px}
+.band2 h2{font-size:30px;margin:0 0 4px;grid-column:1/-1}
+.st{border-left:3px solid var(--o);padding-left:14px}
+.st b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:40px;line-height:1}
+.st span{font-size:14px;color:#cfe2dc}
+footer{background:#04241f;color:#b9ccc6;font-size:14px}
+footer .w{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:24px;padding-block:36px}
+footer h4{color:#fff;margin:0 0 8px;font-size:15px}
+footer a{display:block;line-height:2}
+.note{font-size:13px;color:var(--mut);padding:10px 0 0}
+@media(max-width:960px){.main{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.band2 .w{grid-template-columns:repeat(2,minmax(0,1fr))}footer .w{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.srch{display:none}.side{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:minmax(0,1fr)}.big{min-height:380px}.big .tx{padding:18px}.logo{font-size:24px}table{font-size:13px}th,td{padding:6px 4px}.hm{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="w top">
+    <a class="logo hd" href="#inicio" aria-label="Arena Norte, início">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#fff"/><path d="M3 18c5-3 9 3 14 0s8-4 10-2" stroke="#064e43" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="10" r="4" fill="#ff6a13"/></svg>
+      Arena <b>Norte</b>
+    </a>
+    <label class="srch" for="busca"><input id="busca" type="search" placeholder="Buscar time, jogador, campeonato"></label>
+  </div>
+  <nav class="cats" aria-label="Campeonatos"><div class="w">
+    <a class="on" href="#inicio">Início</a><a href="#jogos">Jogos</a><a href="#tabela">Barezão</a><a href="#noticias">Parazão</a><a href="#noticias">Copa Verde</a><a href="#noticias">Série C</a><a href="#noticias">Série D</a><a href="#noticias">Roraimense</a><a href="#noticias">Acreano</a><a href="#noticias">Amapaense</a><a href="#noticias">Rondoniense</a><a href="#noticias">Tocantinense</a><a href="#noticias">Interior do AM</a>
+  </div></nav>
+</header>
+
+<div class="strip" aria-label="Placares de hoje"><div class="w" id="strip"></div></div>
+
+<main id="inicio">
+  <section class="w hero">
+    <a class="big" href="#noticias">
+      <svg viewBox="0 0 800 440" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2a3a"/><stop offset=".7" stop-color="#e2683a"/><stop offset="1" stop-color="#ffb066"/></linearGradient>
+          <linearGradient id="riv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1a14"/><stop offset="1" stop-color="#0c0a09"/></linearGradient>
+          <radialGradient id="fl"><stop offset="0" stop-color="#fff8e0"/><stop offset="1" stop-color="#fff8e0" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="800" height="440" fill="url(#sky)"/>
+        <circle cx="610" cy="250" r="46" fill="#ffd29a" opacity=".9"/>
+        <path d="M0 250 Q120 225 240 245 T480 240 T800 236 V300 H0Z" fill="#1d4a3c" opacity=".55"/>
+        <g id="trees" fill="#0f3a2e"></g>
+        <path d="M0 300 H800 V440 H0Z" fill="url(#riv)"/>
+        <g opacity=".5" stroke="#ff9a55" stroke-width="2">
+          <path d="M380 318 h90M400 334 h60M560 324 h70M150 340 h50M620 356 h80"/>
+        </g>
+        <g transform="translate(400 286)">
+          <ellipse cx="0" cy="14" rx="250" ry="22" fill="#000" opacity=".35"/>
+          <path d="M-230 10 Q-220 -70 0 -82 Q220 -70 230 10Z" fill="#14322b"/>
+          <path d="M-230 10 Q-220 -70 0 -82 L0 10Z" fill="#1c4338"/>
+          <g id="ribs" stroke="#2e6a59" stroke-width="5"></g>
+          <path d="M-230 10 H230" stroke="#ff6a13" stroke-width="5"/>
+          <path d="M-200 -42 Q0 -64 200 -42" stroke="#ffe7c4" stroke-width="2" fill="none" opacity=".8"/>
+        </g>
+        <g id="lights"></g>
+      </svg>
+      <div class="tx">
+        <span class="tag">Barezão 2026 · Final</span>
+        <h2 class="hd">Manaus FC vence o Nacional nos pênaltis e volta a erguer a taça na Arena</h2>
+        <p>Decisão foi para as cobranças após 1 a 1 no tempo normal. Goleiro defendeu duas e garantiu o título diante de 32 mil torcedores.</p>
+      </div>
+    </a>
+    <div class="side" id="side"></div>
+  </section>
+
+  <div class="w main">
+    <section id="noticias">
+      <h2 class="sec hd">Últimas notícias <a href="#noticias">Ver todas</a></h2>
+      <div class="grid" id="news"></div>
+    </section>
+    <aside>
+      <section id="jogos">
+        <h2 class="sec hd">Jogos <a href="#jogos">Calendário</a></h2>
+        <div class="box">
+          <div class="tabs" role="tablist" aria-label="Dia">
+            <button role="tab" id="t0" aria-selected="false" data-d="0">Ontem</button>
+            <button role="tab" id="t1" aria-selected="true" data-d="1">Hoje</button>
+            <button role="tab" id="t2" aria-selected="false" data-d="2">Amanhã</button>
+          </div>
+          <div class="filt" id="filt"></div>
+          <div id="games"></div>
+        </div>
+      </section>
+      <section id="tabela">
+        <h2 class="sec hd">Barezão <a href="#tabela">Tabela completa</a></h2>
+        <div class="box">
+          <table><thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th class="hm">V</th><th>SG</th></tr></thead><tbody id="tab"></tbody></table>
+          <div class="leg"><span><i style="background:var(--g2)"></i>Semifinal</span><span><i style="background:#c62828"></i>Rebaixamento</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="band2">
+    <div class="w">
+      <h2 class="hd">O futebol do Norte em números</h2>
+      <div class="st"><b>7</b><span>estados cobertos: AM, PA, RR, AC, AP, RO, TO</span></div>
+      <div class="st"><b>9</b><span>competições acompanhadas ao vivo</span></div>
+      <div class="st"><b>60+</b><span>clubes com página própria</span></div>
+      <div class="st"><b>24h</b><span>de placar ao vivo no WhatsApp</span></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="w">
+    <div><div class="logo hd" style="color:#fff">Arena <b style="color:#ff6a13">Norte</b></div><p>Portal de futebol da Região Norte. Manaus, Amazonas.</p><p>Contato comercial: anuncie@arenanorte.com.br</p></div>
+    <div><h4>Estaduais</h4><a href="#tabela">Amazonense</a><a href="#noticias">Paraense</a><a href="#noticias">Roraimense</a><a href="#noticias">Acreano</a></div>
+    <div><h4>Nacionais</h4><a href="#noticias">Série C</a><a href="#noticias">Série D</a><a href="#noticias">Copa Verde</a><a href="#noticias">Copa do Brasil</a></div>
+    <div><h4>Portal</h4><a href="#jogos">Jogos de hoje</a><a href="#noticias">Anuncie</a><a href="#noticias">Canal no WhatsApp</a><a href="#noticias">Fale com a redação</a></div>
+  </div>
+  <div class="w"><p class="note" style="color:#7f968f;padding-bottom:20px">Protótipo de layout. Placares, notícias, tabela e números são ilustrativos, não são resultados reais.</p></div>
+</footer>
+
+<script>
+{
+const C={MAN:["Manaus FC","#111"],NAC:["Nacional","#0a4fa8"],AMA:["Amazonas FC","#d4a017"],SRA:["São Raimundo","#0b7a3b"],PRI:["Princesa","#c2185b"],FAS:["Fast Clube","#1565c0"],REM:["Remo","#0d2c6b"],PAY:["Paysandu","#1e88e5"],AGU:["Águia","#2e3a8c"],TUN:["Tuna Luso","#2e7d32"],GAS:["GAS","#6a1b9a"],RIO:["Rio Branco","#b71c1c"],TRE:["Trem","#c62828"],POR:["Porto Velho","#00695c"],PAL:["Palmas","#ef6c00"],CAS:["Castanhal","#f9a825"]};
+const cr=k=>`<span class="crest" style="background:${C[k][1]}">${C[k][0][0]}</span>`;
+const days=[
+ [["Copa Verde","Quartas",[["REM","RIO",3,0,"Enc."],["PAY","GAS",2,1,"Enc."]]],["Barezão","Rodada 9",[["AMA","SRA",1,1,"Enc."]]]],
+ [["Barezão","Rodada 10",[["NAC","FAS",2,0,"67'"],["PRI","MAN",0,1,"45'"],["AMA","SRA",null,null,"20:00"]]],["Parazão","Rodada 6",[["REM","TUN",1,0,"52'"],["AGU","CAS",null,null,"21:30"]]],["Copa Verde","Quartas",[["TRE","POR",null,null,"19:00"],["PAL","AMA",null,null,"21:45"]]]],
+ [["Série D","Rodada 3",[["MAN","POR",null,null,"16:00"],["GAS","RIO",null,null,"17:00"]]],["Parazão","Rodada 7",[["PAY","AGU",null,null,"18:00"]]]]
+];
+let day=1,comp="Todos";
+const isLive=h=>/'/.test(h);
+const strip=document.getElementById('strip');
+strip.innerHTML=days[1].flatMap(([c,,g])=>g.map(([a,b,x,y,h])=>`<div class="mc"><div class="c"><span>${c}</span><span class="${isLive(h)?'live':''}">${h}</span></div><div class="r"><span>${cr(a)}${C[a][0]}</span><span class="s">${x??''}</span></div><div class="r"><span>${cr(b)}${C[b][0]}</span><span class="s">${y??''}</span></div></div>`)).join('');
+const filt=document.getElementById('filt'),games=document.getElementById('games');
+function render(){
+  const comps=["Todos",...new Set(days[day].map(d=>d[0]))];
+  if(!comps.includes(comp))comp="Todos";
+  filt.innerHTML=comps.map(c=>`<button class="fbtn" aria-pressed="${c===comp}" data-c="${c}">${c}</button>`).join('');
+  games.innerHTML=days[day].filter(d=>comp==="Todos"||d[0]===comp).map(([c,r,g])=>`<div class="comp">${c}<span>${r}</span></div>`+g.map(([a,b,x,y,h])=>`<div class="gm"><span class="h ${isLive(h)?'live':''}">${h}</span><div class="tm"><div class="${x>y?'win':''}">${cr(a)}${C[a][0]}</div><div class="${y>x?'win':''}">${cr(b)}${C[b][0]}</div></div><div class="sc"><span>${x??'-'}</span><span>${y??'-'}</span></div></div>`).join('')).join('');
+}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;document.querySelectorAll('.tabs button').forEach(t=>t.setAttribute('aria-selected',t===b));render()});
+document.querySelector('.tabs').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;day=(day+(e.key==='ArrowRight'?1:2))%3;const b=document.getElementById('t'+day);b.focus();b.click()});
+filt.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;comp=b.dataset.c;render()});
+render();
+
+const T=[["MAN",22,10,7],["NAC",20,10,9],["AMA",18,10,5],["PRI",15,10,2],["FAS",12,10,-1],["SRA",11,10,-3],["CAS",6,10,-8],["GAS",4,10,-11]];
+document.getElementById('tab').innerHTML=T.map(([k,p,j,sg],i)=>`<tr><td><span class="pos ${i<4?'q':i>5?'z':''}">${i+1}</span></td><td><span class="tn">${cr(k)}${C[k][0]}</span></td><td><b>${p}</b></td><td>${j}</td><td class="hm">${Math.floor(p/3)}</td><td>${sg>0?'+':''}${sg}</td></tr>`).join('');
+
+const pal=[["#064e43","#ff6a13"],["#0d2c6b","#7fb3ff"],["#3b1f0e","#ffb066"],["#0a4fa8","#ffd84a"],["#1b5e20","#c5e86c"],["#6a1b9a","#ffb3d0"]];
+const thumb=(i,kind)=>{const [a,b]=pal[i%pal.length];
+  const shapes=[
+   `<circle cx="70" cy="38" r="16" fill="#fff"/><path d="M58 38h24M70 26v24" stroke="${a}" stroke-width="3"/><path d="M0 70 Q50 52 100 66V100H0Z" fill="${b}"/>`,
+   `<rect x="18" y="30" width="64" height="40" rx="3" fill="none" stroke="#fff" stroke-width="3"/><path d="M18 50h64M50 30v40" stroke="#fff" stroke-width="2"/><circle cx="50" cy="50" r="8" fill="none" stroke="${b}" stroke-width="3"/>`,
+   `<path d="M10 80 L30 52 L48 64 L68 34 L90 46" stroke="${b}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="68" cy="34" r="6" fill="#fff"/>`,
+   `<path d="M30 78 V44 Q50 28 70 44 V78Z" fill="${b}"/><circle cx="50" cy="30" r="11" fill="#fff"/><path d="M20 84h60" stroke="#fff" stroke-width="4"/>`,
+   `<path d="M0 64 Q25 54 50 64 T100 64 V100 H0Z" fill="${b}" opacity=".8"/><path d="M20 56 h50 l8 -12 h-62Z" fill="#fff"/><rect x="40" y="30" width="16" height="14" fill="#fff"/>`
+  ];
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="${a}"/>${shapes[kind]}</svg>`};
+const side=[["Parazão","Remo anuncia volante ex-Série B para a sequência do estadual",0],["Copa Verde","Sorteio define confrontos das quartas; dois clubes do AM avançam",1],["Mercado","Amazonas FC renova com artilheiro até o fim de 2027",3],["Interior","Barco com elenco do Princesa chega a Manacapuru após 14 horas",4]];
+document.getElementById('side').innerHTML=side.map(([t,h,k],i)=>`<a href="#noticias"><div class="th">${thumb(i+1,k)}</div><div><span class="tag">${t}</span><h3>${h}</h3></div></a>`).join('');
+const news=[
+ ["Série D","Clubes do Norte somam R$ 4 milhões em custos de viagem na primeira fase","Levantamento mostra que trechos aéreos e fluviais pesam mais que a folha em três dos sete times da região.","Há 1 h",2],
+ ["Barezão","Nacional muda esquema e encaixa três vitórias seguidas","Treinador abandonou o 4-4-2 e apostou em pontas rápidos. Time é o segundo melhor ataque do estadual.","Há 2 h",1],
+ ["Base","Peneira em Parintins reúne 600 garotos de oito municípios","Seleção vai indicar atletas para as categorias sub-15 e sub-17 de clubes da capital.","Há 3 h",3],
+ ["Arena","Gramado da Arena da Amazônia passa por troca antes da Copa Verde","Obra deve durar três semanas. Jogos serão transferidos para o Carlos Zamith no período.","Há 4 h",0],
+ ["Re-Pa","Clássico de domingo tem ingressos esgotados em menos de 48 horas","Mangueirão terá carga máxima. Polícia monta esquema especial no entorno.","Há 5 h",2],
+ ["Roraimense","GAS confirma estádio e horário da estreia na Copa Verde","Jogo em Boa Vista será às 16h no horário local, para fugir do calor.","Há 6 h",4]
+];
+document.getElementById('news').innerHTML=news.map(([t,h,p,m,k],i)=>`<a class="card" href="#noticias"><div class="th">${thumb(i,k)}</div><span class="tag">${t}</span><h3>${h}</h3><p>${p}</p><div class="meta">${m}</div></a>`).join('');
+
+// hero scene detail
+let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+document.getElementById('trees').innerHTML=Array.from({length:46},(_,i)=>{const x=i*18-10+r()*8,h=18+r()*26;return `<ellipse cx="${x}" cy="${300-h/2}" rx="${10+r()*8}" ry="${h/2+4}"/>`}).join('')+'<rect y="292" width="800" height="10"/>';
+document.getElementById('ribs').innerHTML=Array.from({length:19},(_,i)=>{const x=-216+i*24,y=-Math.sqrt(Math.max(0,1-(x/230)**2))*80;return `<path d="M${x} 10 L${x} ${y.toFixed(1)}"/>`}).join('');
+document.getElementById('lights').innerHTML=[[190,160],[610,160]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="60" fill="url(#fl)" opacity=".55"/><path d="M${x} ${y} V${y+120}" stroke="#0e2621" stroke-width="5"/><rect x="${x-14}" y="${y-6}" width="28" height="12" rx="2" fill="#fff7d6"/>`).join('');
+}
+</script>
+</body>
+</html>
