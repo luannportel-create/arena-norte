@@ -2,5 +2,10 @@
   "name": "arena-norte",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node tests/test.mjs" }
+  "scripts": {
+    "test": "node tests/test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.9"
+  }
 }

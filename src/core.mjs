@@ -23,8 +23,26 @@ export class ApiError extends Error {
   constructor(code, detail) { super(code); this.code = code; this.detail = detail; }
 }
 
-export function createCore({ key, fetchImpl = fetch, now = () => Date.now() }) {
-  const mem = new Map(); // cache em memória da instância (reduz consumo da cota)
+export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), store = null }) {
+  const mem = new Map(); // cache em memória da instância
+  let maxSeason; // última temporada liberada pelo plano (descoberta pela própria API)
+
+  // Cache persistente (Netlify Blobs), compartilhado entre instâncias da função
+  async function sget(k) {
+    const m = mem.get('s:' + k);
+    if (m && m.exp > now()) return m.v;
+    if (!store) return null;
+    try {
+      const e = await store.get(k, { type: 'json' });
+      if (e && e.exp > now()) { mem.set('s:' + k, e); return e.v; }
+    } catch {}
+    return null;
+  }
+  async function sset(k, v, ttlMs) {
+    const e = { v, exp: now() + ttlMs };
+    mem.set('s:' + k, e);
+    if (store) try { await store.setJSON(k, e); } catch {}
+  }
 
   async function api(path, params, ttlMs = 0) {
     if (!key) throw new ApiError('missing_key');
@@ -32,12 +50,39 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now() }) {
     const hit = mem.get(url);
     if (hit && hit.exp > now()) return hit.data;
     const res = await fetchImpl(url, { headers: { 'x-apisports-key': key } });
+    if (res.status === 429) throw new ApiError('rate_limit');
     if (!res.ok) throw new ApiError('api_http', res.status);
     const json = await res.json();
-    if (isErr(json.errors)) throw new ApiError('api', json.errors);
+    if (isErr(json.errors)) {
+      const txt = Object.values(json.errors).join(' ');
+      if (/too many requests|rate ?limit/i.test(txt) || json.errors.rateLimit) throw new ApiError('rate_limit', json.errors);
+      const m = /access to this season, try from \d{4} to (\d{4})/i.exec(txt);
+      if (m) throw new ApiError('season', { to: Number(m[1]) });
+      throw new ApiError('api', json.errors);
+    }
     const data = json.response || [];
     if (ttlMs) mem.set(url, { data, exp: now() + ttlMs });
     return data;
+  }
+
+  async function loadMax() {
+    if (maxSeason === undefined) maxSeason = (await sget('maxSeason')) ?? null;
+    return maxSeason;
+  }
+  // Consulta com temporada; se o plano não libera, usa a última liberada (sem repetir o erro depois)
+  async function seasonCall(path, params, ttlMs) {
+    const max = await loadMax();
+    let season = Number(params.season);
+    if (max && season > max) season = max;
+    try {
+      return { data: await api(path, { ...params, season }, ttlMs), season, fallback: season !== Number(params.season) };
+    } catch (e) {
+      if (e.code !== 'season') throw e;
+      maxSeason = e.detail.to;
+      await sset('maxSeason', maxSeason, 7 * 86400e3);
+      season = maxSeason;
+      return { data: await api(path, { ...params, season }, ttlMs), season, fallback: true };
+    }
   }
 
   const pickSeason = seasons => {
@@ -71,20 +116,31 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now() }) {
     }
   }
 
-  // IDs dos clubes do Norte = todos que disputam os estaduais da região
+  // IDs dos clubes do Norte = todos que disputam os estaduais da região.
+  // Uma consulta por vez, para respeitar o limite por minuto do plano.
   async function northTeams(comps) {
     const ids = new Set();
-    const states = comps.filter(c => c.kind === 'state' && c.season);
-    const lists = await Promise.all(states.map(c =>
-      api('/teams', { league: c.id, season: c.season }, 12 * 3600e3).catch(() => [])));
-    for (const list of lists) for (const t of list) if (t.team?.id) ids.add(t.team.id);
-    return ids;
+    let complete = true;
+    for (const c of comps.filter(x => x.kind === 'state' && x.season)) {
+      try {
+        const { data } = await seasonCall('/teams', { league: c.id, season: c.season }, 12 * 3600e3);
+        for (const t of data) if (t.team?.id) ids.add(t.team.id);
+      } catch (e) {
+        if (e.code === 'rate_limit') throw e;
+        complete = false;
+      }
+    }
+    return { ids, complete };
   }
 
+  // Competições + clubes do Norte: calculado no máximo uma vez por dia
   async function context() {
+    const hit = await sget('ctx');
+    if (hit) return { comps: hit.comps, north: new Set(hit.north) };
     const comps = await competitions();
-    const north = await northTeams(comps);
-    return { comps, north };
+    const { ids, complete } = await northTeams(comps);
+    await sset('ctx', { comps, north: [...ids] }, (complete ? 24 : 1) * 3600e3);
+    return { comps, north: ids };
   }
 
   const team = (t, north) => ({ id: t.id, name: t.name, logo: t.logo, north: north.has(t.id) });
@@ -121,12 +177,11 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now() }) {
     const { comps, north } = await context();
     const c = comps.find(x => x.id === Number(leagueId));
     if (!c) throw new ApiError('unknown_league');
-    const yr = season || c.season;
-    const res = await api('/standings', { league: c.id, season: yr }, 15 * 60e3);
+    const { data: res, season: yr, fallback } = await seasonCall('/standings', { league: c.id, season: season || c.season }, 15 * 60e3);
     // A API pode devolver vários blocos (um por grupo/fase): junta todos
     const groups = res.flatMap(x => x?.league?.standings || []);
     return {
-      comp: c, season: yr,
+      comp: c, season: yr, fallback,
       groups: groups.map(rows => ({
         name: rows[0]?.group || '',
         rows: rows.map(r => ({

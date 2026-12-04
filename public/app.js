@@ -19,6 +19,7 @@ const MSG = {
   missing_key: 'Chave da API não configurada no Netlify (variável API_FOOTBALL_KEY).',
   api: 'A API de dados recusou a consulta (limite do plano ou temporada não liberada).',
   api_http: 'A API de dados está fora do ar no momento.',
+  rate_limit: 'Muitas consultas em pouco tempo. Tentando de novo em 1 minuto…',
 };
 const ptName = n => String(n ?? '').replace(/^Serie /, 'Série ').replace('Copa Do Brasil', 'Copa do Brasil');
 const ptGroup = g => String(g ?? '').replace(/(\d+)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/\bPhase\b/i, 'fase').replace(/\bGroup\b/i, 'Grupo').replace(/\bFinal Stage\b/i, 'Fase final');
@@ -92,6 +93,7 @@ async function loadGames(quiet) {
     if (live && st.date === todayStr()) st.timer = setTimeout(() => loadGames(true), 60000);
   } catch (e) {
     $('games').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
+    if (e?.error === 'rate_limit') { clearTimeout(st.timer); st.timer = setTimeout(() => loadGames(true), 65000); }
   }
 }
 
@@ -110,15 +112,7 @@ async function loadStand() {
   if (!st.league) { box.innerHTML = '<p class="empty">Nenhuma competição com tabela disponível.</p>'; return; }
   box.innerHTML = '<p class="empty">Carregando…</p>';
   try {
-    let d, old = null;
-    try { d = await get('/api/standings?league=' + st.league); }
-    catch (e) {
-      // Plano gratuito: a API informa as temporadas liberadas ("try from 2022 to 2024")
-      const m = /to (\d{4})/.exec(Object.values(e?.detail || {}).join(' '));
-      if (e?.error !== 'api' || !m) throw e;
-      old = m[1];
-      d = await get('/api/standings?league=' + st.league + '&season=' + old);
-    }
+    const d = await get('/api/standings?league=' + st.league);
     if (!d.groups.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(ptName(d.comp.name))} ${esc(d.season)} ainda não publicada.</p>`; return; }
     const descs = new Map();
     const html = d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') +
@@ -131,10 +125,11 @@ async function loadStand() {
       }).join('') + '</tbody></table></div>').join('');
     const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
       (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
-    const warn = old ? `<p class="old">Mostrando a temporada ${esc(old)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
+    const warn = d.fallback ? `<p class="old">Mostrando a temporada ${esc(d.season)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
     box.innerHTML = warn + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
   } catch (e) {
     box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
+    if (e?.error === 'rate_limit') setTimeout(loadStand, 65000);
   }
 }
 
@@ -145,10 +140,12 @@ async function loadComps() {
     $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
     $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${esc(ptName(c.name))}</a>`).join('');
     st.league = st.comps[0]?.id ?? null;
-    loadStand();
   } catch (e) {
     $('stand').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
+    if (e?.error === 'rate_limit') setTimeout(start, 65000);
+    return false;
   }
+  return true;
 }
 
 $('prev').addEventListener('click', () => { st.date = addDays(st.date, -1); loadGames(); });
@@ -163,7 +160,11 @@ $('nav').addEventListener('click', e => {
   $('tabela').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 });
 
-loadComps();
-loadGames();
-loadStrip();
+async function start() {
+  if (!(await loadComps())) return;
+  await loadGames();
+  await loadStand();
+  loadStrip();
+}
+start();
 }

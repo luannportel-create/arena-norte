@@ -15,7 +15,11 @@ function reply(body, status, ttl) {
 }
 
 export default async (req) => {
-  core ||= createCore({ key: process.env.API_FOOTBALL_KEY });
+  if (!core) {
+    let store = null;
+    try { const { getStore } = await import('@netlify/blobs'); store = getStore('arena-cache'); } catch {}
+    core = createCore({ key: process.env.API_FOOTBALL_KEY, store });
+  }
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api\/?/, '');
   try {
@@ -35,7 +39,7 @@ export default async (req) => {
     return reply({ error: 'not_found' }, 404);
   } catch (e) {
     if (e instanceof ApiError) {
-      const status = e.code === 'missing_key' ? 503 : /bad_date|unknown_league/.test(e.code) ? 400 : 502;
+      const status = e.code === 'missing_key' ? 503 : e.code === 'rate_limit' ? 429 : /bad_date|unknown_league/.test(e.code) ? 400 : 502;
       return reply({ error: e.code, detail: e.detail ?? null }, status);
     }
     console.error(e);
