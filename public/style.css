@@ -78,3 +78,4 @@ footer p{margin:0 0 8px}
 .src{font-size:13px;color:#7f968f;padding-bottom:20px}
 @media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.upd{font-size:12px}.logo{font-size:24px}.dlab{min-width:120px}#today{display:none}footer .fg{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.hm{display:none}.tn{max-width:140px}}
+.old{margin:0;padding:10px 14px;font-size:13px;background:#fff4d6;color:#5a4300;border-bottom:1px solid var(--line)}
