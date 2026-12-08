@@ -7,6 +7,10 @@ const DONE = new Set(['FT', 'AET', 'PEN']);
 const todayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const hhmm = iso => new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+const noGames = s => {
+  const n = dayName(s);
+  return ['Hoje', 'Ontem', 'Amanhã'].includes(n) ? `${n}: nenhum jogo de clubes do Norte.` : `Nenhum jogo de clubes do Norte em ${n}.`;
+};
 const dayName = s => {
   const t = todayStr();
   if (s === t) return 'Hoje';
@@ -57,7 +61,8 @@ function renderStrip(groups) {
     return `<div class="mc"><div class="c"><span>${esc(ptName(c.name))}</span><span class="${s.live ? 'live' : ''}">${esc(s.t)}</span></div>
       <div class="r"><span>${logo(g.home.logo)}${esc(g.home.name)}</span><span class="s">${esc(g.goals.home ?? '')}</span></div>
       <div class="r"><span>${logo(g.away.logo)}${esc(g.away.name)}</span><span class="s">${esc(g.goals.away ?? '')}</span></div></div>`;
-  }).join('') : '<p class="empty">Nenhum jogo de clubes do Norte hoje.</p>';
+  }).join('') : '';
+  document.querySelector('.strip').hidden = !games.length; // sem jogos hoje: a faixa some
 }
 
 function renderGames() {
@@ -74,7 +79,7 @@ function renderGames() {
         <div class="sc s"><span>${esc(g.goals.home ?? '-')}</span><span>${esc(g.goals.away ?? '-')}</span></div>
         ${g.venue ? `<div class="v">${esc(g.venue)}${g.city ? ', ' + esc(g.city) : ''}</div>` : ''}</div>`;
     }).join('')).join('')
-    : `<p class="empty">Nenhum jogo de clubes do Norte em ${esc(dayName(st.date).toLowerCase())}.</p>`;
+    : `<p class="empty">${esc(noGames(st.date))}</p>`;
 }
 
 // Economia: com a aba em segundo plano, a atualização espera o leitor voltar (sem consultas à toa)
@@ -132,27 +137,45 @@ async function loadStand() {
           <td><span class="tn">${logo(r.team.logo)}${esc(r.team.name)}</span></td><td class="s">${esc(r.points)}</td><td>${esc(r.played)}</td>
           <td class="hm">${esc(r.win)}</td><td class="hm">${esc(r.draw)}</td><td class="hm">${esc(r.lose)}</td><td>${r.diff > 0 ? '+' : ''}${esc(r.diff)}</td></tr>`;
       }).join('') + '</tbody></table></div>';
-    // Abas: uma por fase (tabelas calculadas por fase) ou uma só com todos os grupos; mata-mata em aba própria
-    const views = [];
-    const phases = d.computed && d.groups.every(g => /: classificação geral$/.test(g.name));
-    if (phases) for (const gr of d.groups) views.push({ label: ptGroup(gr.name.replace(/: classificação geral$/, '')), html: table(gr) });
-    else views.push({ label: 'Classificação', html: d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') + table(gr)).join('') });
+    // Abas por fase: cada fase mostra a classificação e o seu mata-mata; a grande final tem aba própria
     const KO = { 'quarter-finals': 'Quartas de final', 'quarter-final': 'Quartas de final', 'semi-finals': 'Semifinal', 'semi-final': 'Semifinal', 'finals': 'Final', 'final': 'Final', 'round of 16': 'Oitavas de final' };
-    const ROUND = r => /^championship/i.test(r) ? 'Grande final' : String(r).split(' - ').map(x => KO[x.trim().toLowerCase()] || ptGroup(x)).join(' · ');
-    let lastRound = null;
-    const ko = (d.knockout || []).map(g => {
-      const r = ROUND(g.round);
-      const head = r !== lastRound ? `<div class="gt">${esc(r)}</div>` : '';
-      lastRound = r;
-      return head + `<div class="gm"><span class="h">${esc(status(g).t)}</span>
-        <div class="tm"><div class="${g.gh > g.ga ? 'win' : ''}">${logo(g.home.logo)}${esc(g.home.name)}</div><div class="${g.ga > g.gh ? 'win' : ''}">${logo(g.away.logo)}${esc(g.away.name)}</div></div>
-        <div class="sc s"><span>${esc(g.gh ?? '-')}</span><span>${esc(g.ga ?? '-')}</span></div></div>`;
-    }).join('');
-    if (ko) views.unshift({ label: 'Mata-mata', html: ko }); // fase decisiva primeiro
+    const phaseOf = r => String(r).includes(' - ') ? String(r).split(' - ')[0].trim() : '';
+    const ROUND = (r, inPhase) => /^championship/i.test(r) ? 'Grande final'
+      : String(r).split(' - ').slice(inPhase ? 1 : 0).map(x => KO[x.trim().toLowerCase()] || ptGroup(x)).join(' · ');
+    const koHtml = (games, inPhase) => {
+      let last = null;
+      return games.map(g => {
+        const r = ROUND(g.round, inPhase);
+        const head = r !== last ? `<div class="gt">${esc(r)}</div>` : '';
+        last = r;
+        return head + `<div class="gm"><span class="h">${esc(status(g).t)}</span>
+          <div class="tm"><div class="${g.gh > g.ga ? 'win' : ''}">${logo(g.home.logo)}${esc(g.home.name)}</div><div class="${g.ga > g.gh ? 'win' : ''}">${logo(g.away.logo)}${esc(g.away.name)}</div></div>
+          <div class="sc s"><span>${esc(g.gh ?? '-')}</span><span>${esc(g.ga ?? '-')}</span></div></div>`;
+      }).join('');
+    };
+    const views = [], ko = d.knockout || [];
+    const phases = d.computed && d.groups.every(g => /: classificação geral$/.test(g.name));
+    if (phases) {
+      const used = new Set();
+      const final = ko.filter(g => /^championship/i.test(g.round));
+      final.forEach(g => used.add(g));
+      if (final.length) views.push({ label: 'Grande final', html: koHtml(final) });
+      for (const gr of d.groups) {
+        const ph = gr.name.replace(/: classificação geral$/, '');
+        const games = ko.filter(g => !used.has(g) && phaseOf(g.round) === ph);
+        games.forEach(g => used.add(g));
+        views.push({ label: ptGroup(ph), html: table(gr) + (games.length ? '<div class="gt kh">Mata-mata</div>' + koHtml(games, true) : '') });
+      }
+      const rest = ko.filter(g => !used.has(g));
+      if (rest.length) views.push({ label: 'Mata-mata', html: koHtml(rest) });
+    } else {
+      views.push({ label: 'Classificação', html: d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') + table(gr)).join('') });
+      if (ko.length) views.unshift({ label: 'Mata-mata', html: koHtml(ko) }); // fase decisiva primeiro
+    }
     const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
       (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
     const warn = d.fallback ? `<p class="old">Mostrando a temporada ${esc(d.season)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
-    const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte a partir dos resultados dos jogos (a tabela da fonte de dados veio incompleta).</p>' : '';
+    const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte com base nos resultados dos jogos.</p>' : '';
     const tabs = views.length > 1 ? `<div class="filt vt" role="tablist">${views.map((v, i) => `<button class="fbtn" role="tab" data-v="${i}" aria-selected="${i === 0}" aria-pressed="${i === 0}">${esc(v.label)}</button>`).join('')}</div>` : '';
     const html = views.map((v, i) => `<div class="view" data-view="${i}"${i ? ' hidden' : ''}>${v.html}</div>`).join('');
     box.innerHTML = warn + note + tabs + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;

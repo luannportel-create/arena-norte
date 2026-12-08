@@ -127,3 +127,5 @@ footer p{margin:0 0 8px}
 .src a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .page .body h2{margin-top:24px}
 mark.todo{background:#ffe08a;color:#5a4300;padding:0 4px;border-radius:4px}
+.gt.kh{background:var(--card);text-transform:uppercase;font-size:12px;letter-spacing:.04em;color:var(--mut)}
+.strip[hidden]{display:none}
