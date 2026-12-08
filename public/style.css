@@ -28,7 +28,8 @@ nav.cats a.on,nav.cats a:hover{color:#fff;border-color:var(--o)}
 @keyframes p{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.live::before{animation:none}}
 .lg{width:18px;height:18px;object-fit:contain;flex:none}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:32px;padding-block:24px 48px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto 1fr;grid-template-areas:'jogos tabela' 'giro tabela';gap:32px;padding-block:24px 48px}
+#jogos{grid-area:jogos}#tabela{grid-area:tabela;align-self:start}#giro{grid-area:giro;align-self:start}
 .sech{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .sech h1,.sech h2{font-size:34px;margin:0}
 .dnav{display:flex;align-items:center;gap:6px}
@@ -77,7 +78,7 @@ footer .logo{color:#fff}
 footer h4{color:#fff;margin:0 0 6px;font-size:15px}
 footer p{margin:0 0 8px}
 .src{font-size:13px;color:#7f968f;padding-bottom:20px}
-@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:'jogos' 'tabela' 'giro'}}
 @media(max-width:600px){.upd{font-size:12px}.logo{font-size:24px}.dlab{min-width:120px}#today{display:none}footer .fg{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.hm{display:none}.tn{max-width:140px}}
 .old{margin:0;padding:10px 14px;font-size:13px;background:#fff4d6;color:#5a4300;border-bottom:1px solid var(--line)}
 
@@ -114,7 +115,8 @@ footer p{margin:0 0 8px}
 @media(max-width:900px){.ngrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.ngrid{grid-template-columns:minmax(0,1fr)}.nc.top{grid-column:auto;min-height:180px}.nc.top.ph{min-height:280px}}
 
-.giro{padding-bottom:48px}
+.giro{padding-bottom:0}
+.vt{border-bottom:1px solid var(--line)}
 .giro .gf{border:0;padding:0}
 .hint2{font-size:13px;color:var(--mut);margin:-4px 0 10px}
 .glist{list-style:none;margin:0;padding:0;columns:2 420px;column-gap:32px}

@@ -112,6 +112,11 @@ const PT = [[/relegation/i, 'Rebaixamento'], [/promotion/i, 'Classificação'], 
 const ptDesc = d => (PT.find(([r]) => r.test(d)) || [0, d])[1];
 const mark = d => /relegat|rebaix/i.test(d) ? 'z' : /promot|next|round|semi|quart|final|libertad|sudam|qualif|classif/i.test(d) ? 'q' : '';
 
+$('stand').addEventListener('click', e => {
+  const b = e.target.closest('.vt [data-v]'); if (!b) return;
+  $('stand').querySelectorAll('.vt button').forEach(x => { x.setAttribute('aria-selected', x === b); x.setAttribute('aria-pressed', x === b); });
+  $('stand').querySelectorAll('.view').forEach(v => v.hidden = v.dataset.view !== b.dataset.v);
+});
 async function loadStand() {
   const box = $('stand');
   if (!st.league) { box.innerHTML = '<p class="empty">Nenhuma competição com tabela disponível.</p>'; return; }
@@ -120,20 +125,20 @@ async function loadStand() {
     const d = await get('/api/standings?league=' + st.league);
     if (!d.groups.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(ptName(d.comp.name))} ${esc(d.season)} ainda não publicada.</p>`; return; }
     const descs = new Map();
-    const html = d.groups.map(gr => (d.groups.length > 1 || d.computed ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') +
-      `<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th class="hm">V</th><th class="hm">E</th><th class="hm">D</th><th>SG</th></tr></thead><tbody>` +
+    const table = gr => `<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th class="hm">V</th><th class="hm">E</th><th class="hm">D</th><th>SG</th></tr></thead><tbody>` +
       gr.rows.map(r => {
         const m = mark(r.desc); if (m && r.desc) descs.set(ptDesc(r.desc), m);
         return `<tr class="${d.comp.kind === 'national' && r.team.north ? 'n' : ''}"><td><span class="pos ${m}" title="${esc(ptDesc(r.desc))}">${esc(r.rank)}</span></td>
           <td><span class="tn">${logo(r.team.logo)}${esc(r.team.name)}</span></td><td class="s">${esc(r.points)}</td><td>${esc(r.played)}</td>
           <td class="hm">${esc(r.win)}</td><td class="hm">${esc(r.draw)}</td><td class="hm">${esc(r.lose)}</td><td>${r.diff > 0 ? '+' : ''}${esc(r.diff)}</td></tr>`;
-      }).join('') + '</tbody></table></div>').join('');
-    const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
-      (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
-    const warn = d.fallback ? `<p class="old">Mostrando a temporada ${esc(d.season)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
-    const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte a partir dos resultados dos jogos (a tabela da fonte de dados veio incompleta).</p>' : '';
+      }).join('') + '</tbody></table></div>';
+    // Abas: uma por fase (tabelas calculadas por fase) ou uma só com todos os grupos; mata-mata em aba própria
+    const views = [];
+    const phases = d.computed && d.groups.every(g => /: classificação geral$/.test(g.name));
+    if (phases) for (const gr of d.groups) views.push({ label: ptGroup(gr.name.replace(/: classificação geral$/, '')), html: table(gr) });
+    else views.push({ label: 'Classificação', html: d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') + table(gr)).join('') });
     const KO = { 'quarter-finals': 'Quartas de final', 'quarter-final': 'Quartas de final', 'semi-finals': 'Semifinal', 'semi-final': 'Semifinal', 'finals': 'Final', 'final': 'Final', 'round of 16': 'Oitavas de final' };
-    const ROUND = r => String(r).split(' - ').map(x => KO[x.trim().toLowerCase()] || ptGroup(x)).join(' · ');
+    const ROUND = r => /^championship/i.test(r) ? 'Grande final' : String(r).split(' - ').map(x => KO[x.trim().toLowerCase()] || ptGroup(x)).join(' · ');
     let lastRound = null;
     const ko = (d.knockout || []).map(g => {
       const r = ROUND(g.round);
@@ -143,7 +148,14 @@ async function loadStand() {
         <div class="tm"><div class="${g.gh > g.ga ? 'win' : ''}">${logo(g.home.logo)}${esc(g.home.name)}</div><div class="${g.ga > g.gh ? 'win' : ''}">${logo(g.away.logo)}${esc(g.away.name)}</div></div>
         <div class="sc s"><span>${esc(g.gh ?? '-')}</span><span>${esc(g.ga ?? '-')}</span></div></div>`;
     }).join('');
-    box.innerHTML = warn + note + html + ko + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
+    if (ko) views.unshift({ label: 'Mata-mata', html: ko }); // fase decisiva primeiro
+    const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
+      (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
+    const warn = d.fallback ? `<p class="old">Mostrando a temporada ${esc(d.season)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
+    const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte a partir dos resultados dos jogos (a tabela da fonte de dados veio incompleta).</p>' : '';
+    const tabs = views.length > 1 ? `<div class="filt vt" role="tablist">${views.map((v, i) => `<button class="fbtn" role="tab" data-v="${i}" aria-selected="${i === 0}" aria-pressed="${i === 0}">${esc(v.label)}</button>`).join('')}</div>` : '';
+    const html = views.map((v, i) => `<div class="view" data-view="${i}"${i ? ' hidden' : ''}>${v.html}</div>`).join('');
+    box.innerHTML = warn + note + tabs + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
   } catch (e) {
     box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
     if (e?.error === 'rate_limit') setTimeout(loadStand, 65000);
@@ -203,7 +215,7 @@ async function loadNews() {
 const UFS = { AM: 'Amazonas', PA: 'Pará', RR: 'Roraima', AC: 'Acre', AP: 'Amapá', RO: 'Rondônia', TO: 'Tocantins' };
 let giro = [], gUf = '';
 function drawGiro() {
-  const list = giro.filter(i => !gUf || i.uf === gUf).slice(0, 20);
+  const list = giro.filter(i => !gUf || i.uf === gUf).slice(0, 12);
   $('glist').innerHTML = list.length ? list.map(i => `<li><a href="${esc(i.link)}" target="_blank" rel="noopener">
     <span class="gt2">${esc(i.title)}</span><span class="meta">${esc(i.source)}${i.uf ? ' · ' + esc(i.uf) : ''} · ${esc(ago(i.ts))} <span aria-hidden="true">↗</span></span></a></li>`).join('')
     : '<li class="empty">Nenhuma manchete deste estado agora.</li>';
