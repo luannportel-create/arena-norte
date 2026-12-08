@@ -58,7 +58,7 @@ function renderStrip(groups) {
   const games = groups.flatMap(gr => gr.games.map(g => ({ g, c: gr.comp })));
   $('strip').innerHTML = games.length ? games.map(({ g, c }) => {
     const s = status(g);
-    return `<div class="mc"><div class="c"><span>${esc(ptName(c.name))}</span><span class="${s.live ? 'live' : ''}">${esc(s.t)}</span></div>
+    return `<div class="mc"><div class="c"><span>${logo(c.logo)}${esc(ptName(c.name))}</span><span class="${s.live ? 'live' : ''}">${esc(s.t)}</span></div>
       <div class="r"><span>${logo(g.home.logo)}${esc(g.home.name)}</span><span class="s">${esc(g.goals.home ?? '')}</span></div>
       <div class="r"><span>${logo(g.away.logo)}${esc(g.away.name)}</span><span class="s">${esc(g.goals.away ?? '')}</span></div></div>`;
   }).join('') : '';
@@ -69,7 +69,7 @@ function renderGames() {
   const groups = st.groups;
   const names = ['Todos', ...groups.map(g => g.comp.name)];
   if (!names.includes(st.filter)) st.filter = 'Todos';
-  $('filt').innerHTML = groups.length > 1 ? names.map(n => `<button class="fbtn" aria-pressed="${n === st.filter}" data-c="${esc(n)}">${esc(ptName(n))}</button>`).join('') : '';
+  $('filt').innerHTML = groups.length > 1 ? names.map(n => `<button class="fbtn" aria-pressed="${n === st.filter}" data-c="${esc(n)}">${logo(groups.find(g => g.comp.name === n)?.comp.logo)}${esc(ptName(n))}</button>`).join('') : '';
   const shown = groups.filter(g => st.filter === 'Todos' || g.comp.name === st.filter);
   $('games').innerHTML = shown.length ? shown.map(gr => `<div class="comp">${logo(gr.comp.logo)}${esc(ptName(gr.comp.name))}${gr.comp.uf ? ' · ' + esc(gr.comp.uf) : ''}<span>${esc(gr.games[0]?.round || '')}</span></div>` +
     gr.games.map(g => {
@@ -178,7 +178,8 @@ async function loadStand() {
     const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte com base nos resultados dos jogos.</p>' : '';
     const tabs = views.length > 1 ? `<div class="filt vt" role="tablist">${views.map((v, i) => `<button class="fbtn" role="tab" data-v="${i}" aria-selected="${i === 0}" aria-pressed="${i === 0}">${esc(v.label)}</button>`).join('')}</div>` : '';
     const html = views.map((v, i) => `<div class="view" data-view="${i}"${i ? ' hidden' : ''}>${v.html}</div>`).join('');
-    box.innerHTML = warn + note + tabs + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
+    const head = `<p class="sthd">${logo(d.comp.logo)}<b>${esc(ptName(d.comp.name))}</b>${d.comp.uf ? ' · ' + esc(d.comp.uf) : ''}</p>`;
+    box.innerHTML = head + warn + note + tabs + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
   } catch (e) {
     box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
     if (e?.error === 'rate_limit') setTimeout(loadStand, 65000);
@@ -190,7 +191,7 @@ async function loadComps() {
     const d = await get('/api/competitions');
     st.comps = d.competitions.filter(c => c.standings);
     $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
-    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${esc(ptName(c.name))}</a>`).join('') + '<a href="/clubes">Clubes</a>';
+    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${c.logo ? `<span class="cl"><img src="${esc(c.logo)}" alt="" width="16" height="16" loading="lazy"></span>` : ''}${esc(ptName(c.name))}</a>`).join('') + '<a href="/clubes">Clubes</a>';
     st.league = st.comps[0]?.id ?? null;
   } catch (e) {
     $('stand').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;

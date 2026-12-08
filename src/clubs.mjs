@@ -78,7 +78,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
       const d = defaultAliases(t.apiName);
       return {
         id: t.id, slug: r.slug, name: t.name || t.apiName, apiName: t.apiName, logo: t.logo, uf: c.uf,
-        league: c.id, leagueName: c.name, hidden: !!r.hidden,
+        league: c.id, leagueName: c.name, leagueLogo: c.logo || '', hidden: !!r.hidden,
         strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak),
       };
     }).sort((a, b) => a.uf.localeCompare(b.uf) || a.name.localeCompare(b.name, 'pt-BR'));
@@ -174,7 +174,7 @@ export function clubHtml(d, origin) {
   const sec = [];
   if (games && (games.next.length || games.last.length)) {
     const note = games.fallback ? `<p class="hint">Dados da temporada ${esc(games.season)}. A temporada atual aparece aqui assim que os jogos forem divulgados.</p>` : '';
-    sec.push(`<section class="cb"><h2 class="hd">Jogos no ${esc(pt(games.comp))}</h2>${note}
+    sec.push(`<section class="cb"><h2 class="hd">${club.leagueLogo ? `<img class="lg" src="${esc(club.leagueLogo)}" alt="" width="20" height="20">` : ''}Jogos no ${esc(pt(games.comp))}</h2>${note}
 ${games.next.length ? `<h3>Próximos jogos</h3><ul class="cg">${games.next.map(g => gameRow(g, club)).join('')}</ul>` : ''}
 ${games.last.length ? `<h3>Últimos resultados</h3><ul class="cg">${games.last.map(g => gameRow(g, club)).join('')}</ul>` : ''}</section>`);
   }
@@ -194,7 +194,7 @@ ${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading=
   const empty = !own && !gi ? `<section class="cb"><p class="hint">Ainda não há notícias recentes sobre o ${esc(club.name)}. Volte em breve.</p></section>` : '';
   const body = `<main class="w club">
 <p class="crumb"><a href="/clubes">Clubes</a> › ${esc(UF_NAME[club.uf] || club.uf)}</p>
-<div class="chead">${crest(club.logo, 72)}<div><h1 class="hd">${esc(club.name)}</h1><p class="meta">${esc(UF_NAME[club.uf] || club.uf)} · ${esc(pt(club.leagueName))}</p></div></div>
+<div class="chead">${crest(club.logo, 72)}<div><h1 class="hd">${esc(club.name)}</h1><p class="meta">${esc(UF_NAME[club.uf] || club.uf)} · ${club.leagueLogo ? `<img class="lg" src="${esc(club.leagueLogo)}" alt="" width="20" height="20">` : ''}${esc(pt(club.leagueName))}</p></div></div>
 <div class="cgrid"><div class="cmain">${own}${gi}${empty}</div><aside class="cside">${sec.join('')}</aside></div>
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>`;
