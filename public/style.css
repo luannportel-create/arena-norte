@@ -193,3 +193,8 @@ nav.cats .cl{display:inline-grid;place-items:center;width:22px;height:22px;borde
 nav.cats .cl img{width:16px;height:16px;object-fit:contain}
 .sthd{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px}.sthd .lg{width:22px;height:22px}
 .cb h2 .lg,.chead .meta .lg{width:20px;height:20px;object-fit:contain;vertical-align:-4px;margin-right:4px}
+/* cor do clube (definida no painel) */
+.club.themed{--cc:light-dark(var(--club),var(--club-d))}
+.club.themed h1,.club.themed .cb h2,.club.themed .gt2,.club.themed .alist b,.club.themed .crumb a,.club.themed .cpos .big,.club.themed .more,.club.themed .back{color:var(--cc)}
+.club.themed .chead{border-bottom:4px solid var(--club-raw);padding-bottom:16px}
+.club.themed .cside .cb{border-top:4px solid var(--club-raw)}

@@ -354,7 +354,7 @@ async function loadClubs() {
   try { clubs = (await call('/api/admin/clubs')).clubs; }
   catch (e) {
     $('nclubs').innerHTML = `<p class="hint">${esc(ERR[e.code] || 'Clubes indisponíveis agora.')}</p>`;
-    $('ktb').innerHTML = `<tr><td colspan="6" class="empty2">${esc(ERR[e.code] || 'Erro ao carregar clubes.')}</td></tr>`; return;
+    $('ktb').innerHTML = `<tr><td colspan="7" class="empty2">${esc(ERR[e.code] || 'Erro ao carregar clubes.')}</td></tr>`; return;
   }
   const keep = getClubs();
   const by = {}; for (const c of clubs.filter(x => !x.hidden)) (by[c.uf] ||= []).push(c);
@@ -368,23 +368,59 @@ async function loadClubs() {
       <td>${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}</td>
       <td><b>${esc(c.name)}</b><br><span class="hint">${esc(c.uf)} · <a href="/clube/${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">/clube/${esc(c.slug)}</a></span></td>
       <td><input type="checkbox" class="kshow" ${c.hidden ? '' : 'checked'} aria-label="Mostrar ${esc(c.name)}"></td>
+      <td><input type="color" class="kcol" value="${esc(c.color || '#064e43')}" data-set="${c.color ? 1 : 0}" aria-label="Cor de ${esc(c.name)}"></td>
       <td><input class="kst" value="${esc(c.strong.join(', '))}" maxlength="300" aria-label="Apelidos fortes de ${esc(c.name)}"></td>
       <td><input class="kwk" value="${esc(c.weak.join(', '))}" maxlength="300" aria-label="Apelidos do estado de ${esc(c.name)}"></td>
       <td><button class="btn ghost ksave" type="button">Salvar</button></td></tr>`).join('')
-    : '<tr><td colspan="6" class="empty2">Nenhum clube encontrado na temporada.</td></tr>';
+    : '<tr><td colspan="7" class="empty2">Nenhum clube encontrado na temporada.</td></tr>';
 }
 $('nclubs').addEventListener('change', () => { clubTouched = true; });
 $('ntitle').addEventListener('input', () => { if (!clubTouched && clubs.length) setClubs(suggest($('ntitle').value)); });
+async function saveClub(tr) {
+  const st = tr.querySelector('.kst').value.trim(), wk = tr.querySelector('.kwk').value.trim(), col = tr.querySelector('.kcol');
+  return (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ id: Number(tr.dataset.k), hidden: !tr.querySelector('.kshow').checked,
+    strong: st, weak: wk, reset: !st && !wk, color: col.dataset.set === '1' ? col.value : '' }) })).club;
+}
+$('ktb').addEventListener('input', e => { if (e.target.classList.contains('kcol')) e.target.dataset.set = '1'; });
 $('ktb').addEventListener('click', async e => {
   const b = e.target.closest('.ksave'); if (!b) return;
-  const tr = b.closest('tr'), st = tr.querySelector('.kst').value.trim(), wk = tr.querySelector('.kwk').value.trim();
   b.disabled = true;
-  try {
-    const { club } = await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ id: Number(tr.dataset.k), hidden: !tr.querySelector('.kshow').checked, strong: st, weak: wk, reset: !st && !wk }) });
-    msg($('kmsg'), `${club.name}: salvo. O site atualiza em até 10 minutos.`, 'ok');
-    loadClubs();
-  } catch (err) { msg($('kmsg'), ERR[err.code] || 'Não foi possível salvar.', 'err'); }
+  try { const club = await saveClub(b.closest('tr')); msg($('kmsg'), `${club.name}: salvo. O site atualiza em até 10 minutos.`, 'ok'); loadClubs(); }
+  catch (err) { msg($('kmsg'), ERR[err.code] || 'Não foi possível salvar.', 'err'); }
   finally { b.disabled = false; }
+});
+// Cor principal do escudo: ignora transparente, branco e cinza; pega a faixa de cor mais frequente
+async function crestColor(id) {
+  const r = await fetch('/api/admin/logo?id=' + id, { headers: { authorization: 'Bearer ' + pw } });
+  if (!r.ok) return null;
+  const img = await createImageBitmap(await r.blob());
+  const c = document.createElement('canvas'); c.width = c.height = 48;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, 48, 48);
+  const d = x.getImageData(0, 0, 48, 48).data, bins = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    const [R, G, B, A] = [d[i], d[i + 1], d[i + 2], d[i + 3]];
+    if (A < 128) continue;
+    const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+    if (mn > 215 || (mx - mn < 25 && mx > 60)) continue; // branco e cinza
+    const k = (R >> 5) + ',' + (G >> 5) + ',' + (B >> 5);
+    const e = bins.get(k) || bins.set(k, { n: 0, r: 0, g: 0, b: 0 }).get(k);
+    e.n++; e.r += R; e.g += G; e.b += B;
+  }
+  const best = [...bins.values()].sort((a, b) => b.n - a.n)[0];
+  if (!best) return null;
+  return '#' + [best.r, best.g, best.b].map(v => Math.round(v / best.n).toString(16).padStart(2, '0')).join('');
+}
+$('kdetect').addEventListener('click', async () => {
+  const rows = [...document.querySelectorAll('#ktb tr[data-k]')].filter(tr => tr.querySelector('.kcol').dataset.set !== '1');
+  if (!rows.length) { msg($('kmsg'), 'Todos os clubes já têm cor. Para trocar, ajuste na linha e salve.', 'ok'); return; }
+  $('kdetect').disabled = true; let ok = 0;
+  for (const tr of rows) {
+    msg($('kmsg'), `Detectando ${ok + 1} de ${rows.length}…`);
+    try { const col = await crestColor(tr.dataset.k); if (col) { const i = tr.querySelector('.kcol'); i.value = col; i.dataset.set = '1'; await saveClub(tr); ok++; } } catch {}
+  }
+  $('kdetect').disabled = false;
+  msg($('kmsg'), `${ok} de ${rows.length} clubes com cor detectada e salva. Confira na lista e ajuste se precisar.`, 'ok');
+  loadClubs();
 });
 
 if (pw) enter();

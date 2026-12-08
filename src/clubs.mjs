@@ -41,6 +41,19 @@ export function mentions(club, item) {
 const cleanList = v => (Array.isArray(v) ? v : String(v ?? '').split(','))
   .map(x => String(x).trim().slice(0, 40)).filter(x => x.length >= 3).slice(0, 12);
 
+// ---------- cor do clube ----------
+export const validColor = c => /^#[0-9a-f]{6}$/i.test(String(c || ''));
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const lum = a => { const [r, g, b] = a.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+// Ajusta a cor do clube para o texto ficar legível: escurece no fundo claro, clareia no fundo escuro
+export function readable(color, bg) {
+  let c = rgb(color); const b = rgb(bg); const toward = lum(b) > 0.5 ? 0 : 255;
+  for (let i = 0; i < 40 && contrast(c, b) < 4.5; i++) c = c.map(v => v + (toward - v) * 0.08);
+  return hex(c);
+}
+
 const FINISHED = new Set(['FT', 'AET', 'PEN']);
 const OFF = new Set(['PST', 'CANC', 'ABD', 'AWD', 'WO']);
 
@@ -78,7 +91,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
       const d = defaultAliases(t.apiName);
       return {
         id: t.id, slug: r.slug, name: t.name || t.apiName, apiName: t.apiName, logo: t.logo, uf: c.uf,
-        league: c.id, leagueName: c.name, leagueLogo: c.logo || '', hidden: !!r.hidden,
+        league: c.id, leagueName: c.name, leagueLogo: c.logo || '', hidden: !!r.hidden, color: r.color || '',
         strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak),
       };
     }).sort((a, b) => a.uf.localeCompare(b.uf) || a.name.localeCompare(b.name, 'pt-BR'));
@@ -100,6 +113,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     const r = reg[id] || {};
     if (!r.slug) throw Object.assign(new Error('bad'), { code: 'invalid' });
     r.hidden = !!input.hidden;
+    if (input.color !== undefined) { if (validColor(input.color)) r.color = input.color.toLowerCase(); else delete r.color; }
     if (input.reset) { delete r.strong; delete r.weak; }
     else { r.strong = cleanList(input.strong); r.weak = cleanList(input.weak); }
     reg[id] = r;
@@ -151,7 +165,7 @@ const crest = (src, size = 20) => src ? `<img src="${esc(src)}" alt="" width="${
 const pt = s => String(s || '').replace(/\bSerie\b/, 'Série');
 // "1st Phase - 3" → "1ª fase, rodada 3"
 const roundPt = r => String(r || '').replace(/^(\d)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/Regular Season/i, 'Fase de grupos')
-  .replace(/ - (\d+)$/, ', rodada $1').replace(/Quarter-finals/i, 'quartas de final').replace(/Semi-finals/i, 'semifinal').replace(/Final/i, 'final')
+  .replace(/ - (\d+)$/, ', rodada $1').replace(/Quarter-finals/i, 'quartas de final').replace(/Semi-finals/i, 'semifinal').replace(/\bFinals?\b/i, 'final')
   .replace(/^Championship/i, 'Decisão');
 
 function gameRow(g, club) {
@@ -192,7 +206,8 @@ ${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading=
   const gi = giro.length ? `<section class="cb"><h2 class="hd">Giro: o ${esc(club.name)} na imprensa</h2><p class="hint">Manchetes de outros sites. O link abre a matéria no site original.</p>
 <ol class="glist one">${giro.map(i => `<li><a href="${esc(i.link)}" target="_blank" rel="noopener nofollow"><span class="gt2">${esc(i.title)}</span><span class="meta">${esc(i.source)} · ${esc(ago(i.ts))}</span></a></li>`).join('')}</ol></section>` : '';
   const empty = !own && !gi ? `<section class="cb"><p class="hint">Ainda não há notícias recentes sobre o ${esc(club.name)}. Volte em breve.</p></section>` : '';
-  const body = `<main class="w club">
+  const theme = validColor(club.color) ? ` themed" style="--club-raw:${club.color};--club:${readable(club.color, '#ffffff')};--club-d:${readable(club.color, '#0b1210')}` : '';
+  const body = `<main class="w club${theme}">
 <p class="crumb"><a href="/clubes">Clubes</a> › ${esc(UF_NAME[club.uf] || club.uf)}</p>
 <div class="chead">${crest(club.logo, 72)}<div><h1 class="hd">${esc(club.name)}</h1><p class="meta">${esc(UF_NAME[club.uf] || club.uf)} · ${club.leagueLogo ? `<img class="lg" src="${esc(club.leagueLogo)}" alt="" width="20" height="20">` : ''}${esc(pt(club.leagueName))}</p></div></div>
 <div class="cgrid"><div class="cmain">${own}${gi}${empty}</div><aside class="cside">${sec.join('')}</aside></div>
