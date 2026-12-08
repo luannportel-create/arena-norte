@@ -115,7 +115,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     } catch (e) {
       if (e.code !== 'season') throw e;
       maxSeason = e.detail.to;
-      await sset('maxSeason', maxSeason, 7 * 86400e3);
+      await sset('maxSeason', maxSeason, 6 * 3600e3); // 6 h: depois de assinar o plano pago, a temporada atual aparece no mesmo dia
       season = maxSeason;
       return { data: await api(path, { ...params, season }, ttlMs, meta), season, fallback: true };
     }
