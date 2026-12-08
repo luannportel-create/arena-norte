@@ -7,6 +7,9 @@ const DONE = new Set(['FT', 'AET', 'PEN']);
 const todayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const hhmm = iso => new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+// horário de um dado antigo: "14:30" se for de hoje, "07/12 às 14:30" se não
+const stamp = ms => { const iso = new Date(ms).toISOString(); const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(ms));
+  return day === todayStr() ? hhmm(iso) : new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date(ms)) + ' às ' + hhmm(iso); };
 const noGames = s => {
   const n = dayName(s);
   return ['Hoje', 'Ontem', 'Amanhã'].includes(n) ? `${n}: nenhum jogo de clubes do Norte.` : `Nenhum jogo de clubes do Norte em ${n}.`;
@@ -21,9 +24,11 @@ const dayName = s => {
 };
 const MSG = {
   missing_key: 'Chave da API não configurada no Netlify (variável API_FOOTBALL_KEY).',
-  api: 'A API de dados recusou a consulta (limite do plano ou temporada não liberada).',
-  api_http: 'A API de dados está fora do ar no momento.',
+  api: 'Os dados estão temporariamente indisponíveis. Tente novamente em alguns minutos.',
+  api_http: 'Os dados estão temporariamente indisponíveis. Tente novamente em alguns minutos.',
   rate_limit: 'Muitas consultas em pouco tempo. Tentando de novo em 1 minuto…',
+  quota: 'Os dados estão temporariamente indisponíveis. Tente novamente mais tarde.',
+  network: 'Os dados estão temporariamente indisponíveis. Tente novamente em alguns minutos.',
 };
 const ptName = n => String(n ?? '').replace(/^Serie /, 'Série ').replace('Copa Do Brasil', 'Copa do Brasil');
 const ptGroup = g => String(g ?? '').replace(/(\d+)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/\bPhase\b/i, 'fase').replace(/\bGroup\b/i, 'Grupo').replace(/\bFinal Stage\b/i, 'Fase final');
@@ -32,9 +37,9 @@ const errText = e => {
   const txt = d && typeof d === 'object' ? Object.values(d).join(' ') : String(d ?? '');
   if (/access to this date/i.test(txt)) return 'O plano atual da API só libera jogos de ontem, hoje e amanhã.';
   if (/access to this season/i.test(txt)) return 'O plano atual da API não libera esta temporada.';
-  const base = MSG[e?.error] || 'Não foi possível carregar os dados agora.';
-  const det = d && typeof d === 'object' ? Object.values(d).join(' ') : d;
-  return det ? base + ' Detalhe: ' + det : base;
+  // detalhe técnico (em inglês, da API) só no console: o leitor vê a mensagem em português
+  if (d) console.warn('API:', e?.error, d);
+  return MSG[e?.error] || 'Não foi possível carregar os dados agora. Tente novamente em alguns minutos.';
 };
 
 async function get(path) {
@@ -98,7 +103,8 @@ async function loadGames(quiet) {
     renderGames();
     if (st.date === todayStr()) renderStrip(d.groups);
     const live = d.groups.some(g => g.games.some(x => LIVE.has(x.status)));
-    $('upd').textContent = 'Atualizado às ' + hhmm(new Date().toISOString()) + (live ? ' · ao vivo' : '');
+    $('upd').textContent = d.stale ? 'Dados de ' + stamp(d.stale) + ' · atualização em breve'
+      : 'Atualizado às ' + hhmm(new Date().toISOString()) + (live ? ' · ao vivo' : '');
     clearTimeout(st.timer);
     if (live && st.date === todayStr()) st.timer = setTimeout(whenVisible(() => loadGames(true)), 60000);
   } catch (e) {
@@ -176,10 +182,11 @@ async function loadStand() {
       (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
     const warn = d.fallback ? `<p class="old">Mostrando a temporada ${esc(d.season)}. O plano atual da API não libera a temporada em andamento.</p>` : '';
     const note = d.computed ? '<p class="old">Classificação calculada pela Arena Norte com base nos resultados dos jogos.</p>' : '';
+    const staleNote = d.stale ? `<p class="old">Tabela de ${esc(stamp(d.stale))}. A atualização volta em breve.</p>` : '';
     const tabs = views.length > 1 ? `<div class="filt vt" role="tablist">${views.map((v, i) => `<button class="fbtn" role="tab" data-v="${i}" aria-selected="${i === 0}" aria-pressed="${i === 0}">${esc(v.label)}</button>`).join('')}</div>` : '';
     const html = views.map((v, i) => `<div class="view" data-view="${i}"${i ? ' hidden' : ''}>${v.html}</div>`).join('');
     const head = `<p class="sthd">${logo(d.comp.logo)}<b>${esc(ptName(d.comp.name))}</b>${d.comp.uf ? ' · ' + esc(d.comp.uf) : ''}</p>`;
-    box.innerHTML = head + warn + note + tabs + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
+    box.innerHTML = head + staleNote + warn + note + tabs + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
   } catch (e) {
     box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
     if (e?.error === 'rate_limit') setTimeout(loadStand, 65000);

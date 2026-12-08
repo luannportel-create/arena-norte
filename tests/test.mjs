@@ -16,7 +16,7 @@ assert.deepEqual(sd.groups.map(g => g.name), ['Grupo A', 'Grupo B'], 'todos os g
 await assert.rejects(createCore({ key: '' }).fixtures(today), e => e instanceof ApiError && e.code === 'missing_key');
 // API retornando erro (ex.: limite diário)
 const bad = createCore({ key: 'x', fetchImpl: async () => ({ ok: true, json: async () => ({ errors: { requests: 'limit' }, response: [] }) }) });
-await assert.rejects(bad.competitions(), e => e.code === 'api');
+await assert.rejects(bad.competitions(), e => e.code === 'quota');
 console.log('ok: todos os testes passaram');
 
 // Plano que só libera até 2024: a temporada é trocada uma vez e lembrada
@@ -293,4 +293,27 @@ console.log('ok: todos os testes passaram');
   await clubs.page('remo');
   assert.equal(calls, 1, 'escudo lido uma vez só');
   console.log('ok: cor pelo escudo');
+}
+{
+  // API fora (limite diário): o site mostra o último dado bom, com o horário
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  let down = false;
+  const ok = mockFetch(todayIn());
+  const fetchImpl = async (u, o) => down ? { ok: true, json: async () => ({ errors: { requests: 'You have reached the request limit for the day' }, response: [] }) } : ok(u, o);
+  let t = 1e12;
+  const c1 = createCore({ key: 'x', fetchImpl, store, now: () => t });
+  const m1 = {}; const g1 = await c1.fixtures(todayIn(), m1);
+  assert.ok(g1.length && !m1.stale);
+  const s1 = await c1.standings(3, undefined, {});
+  down = true; t += 86400e3 * 2; // dois dias depois, API bloqueada, instância nova
+  const c2 = createCore({ key: 'x', fetchImpl, store, now: () => t });
+  const m2 = {}; const g2 = await c2.fixtures(todayIn(), m2);
+  assert.deepEqual(g2.map(g => g.comp.id), g1.map(g => g.comp.id));
+  assert.equal(m2.stale, 1e12, 'horário do dado guardado');
+  const m3 = {}; const s2 = await c2.standings(3, undefined, m3);
+  assert.equal(s2.groups.length, s1.groups.length); assert.ok(m3.stale);
+  // sem dado guardado: erro continua
+  await assert.rejects(createCore({ key: 'x', fetchImpl, store: null }).fixtures(todayIn(), {}), e => e.code === 'quota');
+  console.log('ok: último dado bom quando a API falha');
 }

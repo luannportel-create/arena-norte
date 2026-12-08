@@ -106,11 +106,15 @@ export default async (req) => {
       const date = url.searchParams.get('date') || todayIn();
       const today = todayIn();
       const ttl = date === today ? LIVE_TTL : date < today ? 6 * 3600 : 1800;
-      return reply({ date, today, groups: await core.fixtures(date) }, 200, ttl);
+      const meta = {};
+      const groups = await core.fixtures(date, meta);
+      // dado antigo (API falhou): cache curto, para pegar o dado novo assim que a API voltar
+      return reply({ date, today, groups, stale: meta.stale || null }, 200, meta.stale ? 120 : ttl);
     }
     if (route === 'standings') {
-      const data = await core.standings(url.searchParams.get('league'), url.searchParams.get('season'));
-      return reply(data, 200, 300);
+      const meta = {};
+      const data = await core.standings(url.searchParams.get('league'), url.searchParams.get('season'), meta);
+      return reply({ ...data, stale: meta.stale || null }, 200, meta.stale ? 120 : 300);
     }
     if (route === 'news') {
       return reply({ news: (await news.published(20)).map(({ body, ...n }) => n) }, 200, 60);
@@ -173,7 +177,7 @@ export default async (req) => {
     return reply({ error: 'not_found' }, 404);
   } catch (e) {
     if (e instanceof ApiError) {
-      const status = e.code === 'missing_key' ? 503 : e.code === 'rate_limit' ? 429 : /bad_date|unknown_league/.test(e.code) ? 400 : 502;
+      const status = e.code === 'missing_key' ? 503 : e.code === 'rate_limit' ? 429 : e.code === 'quota' ? 503 : /bad_date|unknown_league/.test(e.code) ? 400 : 502;
       return reply({ error: e.code, detail: e.detail ?? null }, status);
     }
     console.error(e);

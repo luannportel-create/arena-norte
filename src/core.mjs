@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Lógica do portal: descobre competições do Norte na API-Football,
 // identifica os clubes da região e filtra jogos e tabelas.
 export const BASE = 'https://v3.football.api-sports.io';
@@ -27,6 +28,9 @@ export class ApiError extends Error {
   constructor(code, detail) { super(code); this.code = code; this.detail = detail; }
 }
 
+// Erros em que vale mostrar o último dado bom em vez de erro (limite, API fora, rede)
+const FALLBACK = new Set(['rate_limit', 'quota', 'api', 'api_http', 'network']);
+
 export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), store = null }) {
   const mem = new Map(); // cache em memória da instância
   let maxSeason; // última temporada liberada pelo plano (descoberta pela própria API)
@@ -42,31 +46,59 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     } catch {}
     return null;
   }
+  // Mesmo vencido: último valor guardado (para quando a API falha)
+  async function sgetAny(k) {
+    const m = mem.get('s:' + k);
+    if (m) return m;
+    if (!store) return null;
+    try { return await store.get(k, { type: 'json' }); } catch { return null; }
+  }
   async function sset(k, v, ttlMs) {
     const e = { v, exp: now() + ttlMs };
     mem.set('s:' + k, e);
     if (store) try { await store.setJSON(k, e); } catch {}
   }
 
-  async function api(path, params, ttlMs = 0) {
+  // Última resposta boa de cada consulta, guardada sem prazo: usada quando a API falha.
+  // meta.stale recebe o horário desse dado, para o site avisar o leitor.
+  const lastKey = url => 'last:' + createHash('sha1').update(url).digest('hex').slice(0, 20);
+  async function api(path, params, ttlMs = 0, meta = null) {
     if (!key) throw new ApiError('missing_key');
     const url = BASE + path + '?' + new URLSearchParams(params);
     const hit = mem.get(url);
-    if (hit && hit.exp > now()) return hit.data;
-    const res = await fetchImpl(url, { headers: { 'x-apisports-key': key } });
+    if (hit && hit.exp > now()) { if (meta && hit.stale) meta.stale = hit.stale; return hit.data; }
+    try {
+      const data = await fetchApi(url);
+      if (ttlMs) mem.set(url, { data, exp: now() + ttlMs });
+      if (meta && store) try { await store.setJSON(lastKey(url), { data, at: now() }); } catch {}
+      return data;
+    } catch (e) {
+      if (!meta || !FALLBACK.has(e.code)) throw e;
+      let last = null;
+      if (store) try { last = await store.get(lastKey(url), { type: 'json' }); } catch {}
+      if (!last) throw e;
+      // evita insistir na API por 5 min
+      mem.set(url, { data: last.data, exp: now() + 5 * 60e3, stale: last.at });
+      meta.stale = last.at;
+      return last.data;
+    }
+  }
+  async function fetchApi(url) {
+    let res;
+    try { res = await fetchImpl(url, { headers: { 'x-apisports-key': key } }); }
+    catch { throw new ApiError('network'); }
     if (res.status === 429) throw new ApiError('rate_limit');
     if (!res.ok) throw new ApiError('api_http', res.status);
     const json = await res.json();
     if (isErr(json.errors)) {
       const txt = Object.values(json.errors).join(' ');
+      if (/request limit for the day|requests? (limit|per day)/i.test(txt) || json.errors.requests) throw new ApiError('quota', json.errors);
       if (/too many requests|rate ?limit/i.test(txt) || json.errors.rateLimit) throw new ApiError('rate_limit', json.errors);
       const m = /access to this season, try from \d{4} to (\d{4})/i.exec(txt);
       if (m) throw new ApiError('season', { to: Number(m[1]) });
       throw new ApiError('api', json.errors);
     }
-    const data = json.response || [];
-    if (ttlMs) mem.set(url, { data, exp: now() + ttlMs });
-    return data;
+    return json.response || [];
   }
 
   async function loadMax() {
@@ -74,18 +106,18 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     return maxSeason;
   }
   // Consulta com temporada; se o plano não libera, usa a última liberada (sem repetir o erro depois)
-  async function seasonCall(path, params, ttlMs) {
+  async function seasonCall(path, params, ttlMs, meta = null) {
     const max = await loadMax();
     let season = Number(params.season);
     if (max && season > max) season = max;
     try {
-      return { data: await api(path, { ...params, season }, ttlMs), season, fallback: season !== Number(params.season) };
+      return { data: await api(path, { ...params, season }, ttlMs, meta), season, fallback: season !== Number(params.season) };
     } catch (e) {
       if (e.code !== 'season') throw e;
       maxSeason = e.detail.to;
       await sset('maxSeason', maxSeason, 7 * 86400e3);
       season = maxSeason;
-      return { data: await api(path, { ...params, season }, ttlMs), season, fallback: true };
+      return { data: await api(path, { ...params, season }, ttlMs, meta), season, fallback: true };
     }
   }
 
@@ -141,8 +173,16 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
   async function context() {
     const hit = await sget('ctx');
     if (hit) return { comps: hit.comps.map(withLogo), north: new Set(hit.north) };
-    const comps = await competitions();
-    const { ids, complete } = await northTeams(comps);
+    let comps, ids, complete;
+    try {
+      comps = await competitions();
+      ({ ids, complete } = await northTeams(comps));
+    } catch (e) {
+      const old = FALLBACK.has(e.code) && await sgetAny('ctx');
+      if (!old?.v) throw e;
+      mem.set('s:ctx', { v: old.v, exp: now() + 5 * 60e3 });
+      return { comps: old.v.comps.map(withLogo), north: new Set(old.v.north) };
+    }
     await sset('ctx', { comps, north: [...ids] }, (complete ? 24 : 1) * 3600e3);
     return { comps: comps.map(withLogo), north: ids };
   }
@@ -182,13 +222,13 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
 
   const team = (t, north) => ({ id: t.id, name: fixes.names[t.id] || t.name, logo: t.logo, north: north.has(t.id) });
 
-  async function fixtures(date) {
+  async function fixtures(date, meta = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError('bad_date');
     await loadFixes();
     const { comps, north } = await context();
     const byId = new Map(comps.map(c => [c.id, c]));
     const ttl = date === todayIn() ? 60e3 : 30 * 60e3;
-    const all = await api('/fixtures', { date, timezone: TZ }, ttl);
+    const all = await api('/fixtures', { date, timezone: TZ }, ttl, meta);
     const groups = new Map();
     for (const f of all) {
       const c = byId.get(f.league?.id);
@@ -215,11 +255,19 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
   const FINISHED = new Set(['FT', 'AET', 'PEN']);
 
   // Jogos da competição na temporada (cache persistente: temporada encerrada não muda)
-  async function leagueFixtures(c, yr) {
+  async function leagueFixtures(c, yr, meta = null) {
     const k = `fx:${c.id}:${yr}`;
     const hit = await sget(k);
     if (hit) return hit;
-    const { data } = await seasonCall('/fixtures', { league: c.id, season: yr }, 0);
+    let data;
+    try { ({ data } = await seasonCall('/fixtures', { league: c.id, season: yr }, 0)); }
+    catch (e) {
+      const old = FALLBACK.has(e.code) && await sgetAny(k);
+      if (!old?.v) throw e;
+      mem.set('s:' + k, { v: old.v, exp: now() + 5 * 60e3 });
+      if (meta) meta.stale = Math.min(meta.stale || Infinity, old.exp - (yr < Number(todayIn().slice(0, 4)) ? 7 * 86400e3 : 30 * 60e3));
+      return old.v;
+    }
     const games = data.map(f => ({
       round: f.league.round || '', status: f.fixture.status?.short, ts: f.fixture.timestamp,
       home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo },
@@ -249,12 +297,12 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
       .map((r, i) => ({ rank: i + 1, ...r }));
   }
 
-  async function standings(leagueId, season) {
+  async function standings(leagueId, season, meta = {}) {
     await loadFixes();
     const { comps, north } = await context();
     const c = comps.find(x => x.id === Number(leagueId));
     if (!c) throw new ApiError('unknown_league');
-    const { data: res, season: yr, fallback } = await seasonCall('/standings', { league: c.id, season: season || c.season }, 15 * 60e3);
+    const { data: res, season: yr, fallback } = await seasonCall('/standings', { league: c.id, season: season || c.season }, 15 * 60e3, meta);
     // A API pode devolver vários blocos (um por grupo/fase): junta todos
     let groups = res.flatMap(x => x?.league?.standings || []).map(rows => ({
       name: rows[0]?.group || '',
@@ -269,7 +317,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     // Estaduais: confere a tabela da API contra os jogos; se faltar time, calcula pelos resultados
     if (c.kind === 'state') {
       try {
-        const games = await leagueFixtures(c, yr);
+        const games = await leagueFixtures(c, yr, meta);
         const groupGames = games.filter(g => !KO.test(g.round));
         const fxTeams = new Set(groupGames.flatMap(g => [g.home.id, g.away.id]));
         const stTeams = new Set(groups.flatMap(g => g.rows.map(r => r.team.id)));
@@ -322,14 +370,14 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
   }
 
   // Jogos da temporada de uma competição, com nomes corrigidos (páginas de clube)
-  async function leagueGames(leagueId) {
+  async function leagueGames(leagueId, meta = null) {
     await loadFixes();
     const { comps, north } = await context();
     const c = comps.find(x => x.id === Number(leagueId));
     if (!c) throw new ApiError('unknown_league');
     const max = await loadMax();
     const yr = max && c.season > max ? max : c.season;
-    const games = (await leagueFixtures(c, yr)).map(g => ({ ...g, home: team(g.home, north), away: team(g.away, north) }));
+    const games = (await leagueFixtures(c, yr, meta)).map(g => ({ ...g, home: team(g.home, north), away: team(g.away, north) }));
     return { comp: c, season: yr, fallback: yr !== c.season, games };
   }
 
