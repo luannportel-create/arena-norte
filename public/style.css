@@ -227,4 +227,4 @@ a.spon:hover{border-color:var(--g2);color:var(--g2)}
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 body>footer{margin-top:auto}
 /* Grafismo marajoara em verde escuro, tom sobre tom, em toda a largura da barra do logo */
-header{background-image:url(/marajoara.svg);background-repeat:repeat-x;background-position:center top;background-size:auto 58px}
+header{background-image:url(/grafismo-verde.svg);background-repeat:repeat-x;background-position:center top;background-size:auto 58px}
