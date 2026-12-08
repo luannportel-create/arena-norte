@@ -77,6 +77,11 @@ function renderGames() {
     : `<p class="empty">Nenhum jogo de clubes do Norte em ${esc(dayName(st.date).toLowerCase())}.</p>`;
 }
 
+// Economia: com a aba em segundo plano, a atualização espera o leitor voltar (sem consultas à toa)
+const whenVisible = fn => () => {
+  if (!document.hidden) return fn();
+  document.addEventListener('visibilitychange', function go() { if (!document.hidden) { document.removeEventListener('visibilitychange', go); fn(); } });
+};
 async function loadGames(quiet) {
   $('dname').textContent = dayName(st.date);
   $('date').value = st.date;
@@ -90,7 +95,7 @@ async function loadGames(quiet) {
     const live = d.groups.some(g => g.games.some(x => LIVE.has(x.status)));
     $('upd').textContent = 'Atualizado às ' + hhmm(new Date().toISOString()) + (live ? ' · ao vivo' : '');
     clearTimeout(st.timer);
-    if (live && st.date === todayStr()) st.timer = setTimeout(() => loadGames(true), 60000);
+    if (live && st.date === todayStr()) st.timer = setTimeout(whenVisible(() => loadGames(true)), 60000);
   } catch (e) {
     $('games').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
     if (e?.error === 'rate_limit') { clearTimeout(st.timer); st.timer = setTimeout(() => loadGames(true), 65000); }

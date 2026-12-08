@@ -51,6 +51,20 @@ export default async (req) => {
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
   }
 
+  // Endereços de prévia (ajustes--…, deploy-preview-…) não podem ser indexados: duplicariam o site oficial
+  const preview = url.hostname.includes('--') || url.hostname === 'localhost';
+  if (url.pathname === '/robots.txt') {
+    const body = preview ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\n`;
+    return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+  }
+  if (url.pathname === '/sitemap.xml') {
+    const iso = ms => new Date(ms).toISOString();
+    const pages = ['/', '/sobre', '/contato', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
+    const arts = (await news.published(1000)).map(n => `<url><loc>${url.origin}/noticia/${encodeURIComponent(n.slug)}</loc><lastmod>${iso(n.updatedAt || n.publishedAt)}</lastmod></url>`);
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...arts].join('\n')}\n</urlset>`,
+      { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600', 'netlify-cdn-cache-control': 'public, durable, s-maxage=600' } });
+  }
+
   // Imagem de capa (endereço nunca muda: cache de 1 ano)
   if (url.pathname.startsWith('/img/')) {
     const buf = await images.load(url.pathname.slice(5).replace(/\.jpg$/, ''));
@@ -138,4 +152,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/*', '/noticia/*', '/img/*'] };
+export const config = { path: ['/api/*', '/noticia/*', '/img/*', '/robots.txt', '/sitemap.xml'] };

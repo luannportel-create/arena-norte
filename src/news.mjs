@@ -115,6 +115,7 @@ export function articleHtml(n, origin) {
 <meta property="og:url" content="${esc(url)}"><meta name="twitter:card" content="summary_large_image">
 <meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="${n.image ? 675 : 630}">
 <script type="application/ld+json">${ld}</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -132,6 +133,6 @@ ${photo}
 ${src}
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>
-<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte</p></div></footer>
+<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
 </body></html>`;
 }

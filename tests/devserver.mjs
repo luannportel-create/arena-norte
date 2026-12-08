@@ -28,10 +28,10 @@ const { createDrafter, runJob } = await import('../src/draft.mjs');
 const { fakeClient } = await import('./fakeai.mjs');
 const drafter = createDrafter({ client: fakeClient(1500) });
 const { default: handler } = await import('../netlify/functions/api.mjs');
-const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', jpg: 'image/jpeg' };
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml', ico: 'image/x-icon' };
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia/') || url.pathname.startsWith('/img/')) {
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia/') || url.pathname.startsWith('/img/') || url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);
     const r = await handler(new Request(url, { method: req.method, headers: req.headers, body }));
@@ -44,7 +44,7 @@ http.createServer(async (req, res) => {
     if (ok) runJob({ store: globalThis.__arenaStore, core: null, drafter, input: JSON.parse(Buffer.concat(chunks) || '{}') });
     return;
   }
-  const p = url.pathname === '/' ? '/index.html' : url.pathname === '/admin' ? '/admin.html' : url.pathname;
+  const p = url.pathname === '/' ? '/index.html' : /^\/(admin|sobre|contato|privacidade)$/.test(url.pathname) ? url.pathname + '.html' : url.pathname;
   try { const b = await readFile(new URL('../public' + p, import.meta.url)); res.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'text/plain' }); res.end(b); }
   catch { res.writeHead(404); res.end(); }
 }).listen(process.env.PORT || 8888, () => console.log('ok'));

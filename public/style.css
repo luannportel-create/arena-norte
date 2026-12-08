@@ -122,3 +122,6 @@ footer p{margin:0 0 8px}
 .glist a{display:grid;gap:2px;padding:10px 0}
 .gt2{font-weight:600;font-size:15px;line-height:1.35}
 .glist a:hover .gt2{text-decoration:underline;text-underline-offset:3px}
+.src a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.page .body h2{margin-top:24px}
+mark.todo{background:#ffe08a;color:#5a4300;padding:0 4px;border-radius:4px}
