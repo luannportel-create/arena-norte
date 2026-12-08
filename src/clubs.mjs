@@ -96,7 +96,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
       };
     }).sort((a, b) => a.uf.localeCompare(b.uf) || a.name.localeCompare(b.name, 'pt-BR'));
     if (changed && store) try { await store.setJSON('clubs', reg); } catch {}
-    mem = { clubs, reg }; memAt = now(); memTtl = complete ? 10 * 60e3 : 60e3;
+    mem = { clubs, reg }; memAt = now(); memTtl = complete ? 60e3 : 30e3;
     return clubs;
   }
   const visible = async () => (await list()).filter(c => !c.hidden);

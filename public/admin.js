@@ -385,7 +385,7 @@ $('ktb').addEventListener('input', e => { if (e.target.classList.contains('kcol'
 $('ktb').addEventListener('click', async e => {
   const b = e.target.closest('.ksave'); if (!b) return;
   b.disabled = true;
-  try { const club = await saveClub(b.closest('tr')); msg($('kmsg'), `${club.name}: salvo. O site atualiza em até 10 minutos.`, 'ok'); loadClubs(); }
+  try { const club = await saveClub(b.closest('tr')); msg($('kmsg'), `${club.name}: salvo. O site atualiza em até 2 minutos.`, 'ok'); loadClubs(); }
   catch (err) { msg($('kmsg'), ERR[err.code] || 'Não foi possível salvar.', 'err'); }
   finally { b.disabled = false; }
 });

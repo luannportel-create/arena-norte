@@ -41,7 +41,7 @@ async function init() {
 }
 
 const HTML_HEAD = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
-  'netlify-cdn-cache-control': 'public, durable, s-maxage=300, stale-while-revalidate=1800' };
+  'netlify-cdn-cache-control': 'public, durable, s-maxage=60, stale-while-revalidate=60' };
 const softError = (msg, status) => new Response(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arena Norte</title><p>${msg} <a href="/">Voltar</a></p>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
 export default async (req) => {
