@@ -273,3 +273,24 @@ console.log('ok: todos os testes passaram');
   assert.equal(await clubs.page(c0.slug), null, 'clube oculto some do site');
   console.log('ok: páginas de clube');
 }
+{
+  const { decodePng, mainColor } = await import('../src/png.mjs');
+  const { readFileSync } = await import('node:fs');
+  const f = n => readFileSync(new URL(n, import.meta.url));
+  assert.equal(mainColor(decodePng(f('./crest-rgba.png'))), '#1b2a4a');
+  assert.equal(mainColor(decodePng(f('./crest-pal.png'))), '#1b2a4a', 'paleta de 2 bits');
+  // cor automática na primeira visita, guardada; não tenta de novo
+  const { createClubs } = await import('../src/clubs.mjs');
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  const comp = { id: 7, kind: 'state', uf: 'PA', name: 'Paraense', logo: '' };
+  const core = { context: async () => ({ comps: [comp] }), leagueTeams: async () => ({ teams: [{ id: 5, apiName: 'Remo', name: '', logo: 'https://x/5.png' }] }),
+    leagueGames: async () => { throw new Error('x'); }, standings: async () => { throw new Error('x'); } };
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return { ok: true, arrayBuffer: async () => f('./crest-rgba.png') }; };
+  const clubs = createClubs({ store, core, news: { byClub: async () => [] }, feeds: { list: async () => ({ items: [] }) }, fetchImpl });
+  assert.equal((await clubs.page('remo')).club.color, '#1b2a4a');
+  await clubs.page('remo');
+  assert.equal(calls, 1, 'escudo lido uma vez só');
+  console.log('ok: cor pelo escudo');
+}

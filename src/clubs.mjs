@@ -2,6 +2,7 @@
 // O editor ajusta no painel: esconder clube e apelidos usados para achar o clube nas manchetes do Giro.
 import { norm } from './core.mjs';
 import { slugify, pageHtml, esc } from './news.mjs';
+import { decodePng, mainColor } from './png.mjs';
 
 // Estados com página de clube (fase 1). Para incluir outro estado, acrescente a sigla aqui.
 export const CLUB_UFS = ['AM', 'PA'];
@@ -57,7 +58,7 @@ export function readable(color, bg) {
 const FINISHED = new Set(['FT', 'AET', 'PEN']);
 const OFF = new Set(['PST', 'CANC', 'ABD', 'AWD', 'WO']);
 
-export function createClubs({ store, core, news, feeds, now = () => Date.now(), ufs = CLUB_UFS }) {
+export function createClubs({ store, core, news, feeds, now = () => Date.now(), ufs = CLUB_UFS, fetchImpl = globalThis.fetch }) {
   let mem = null, memAt = 0, memTtl = 0;
 
   async function registry() {
@@ -122,10 +123,26 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     return (await list({ fresh: true })).find(c => c.id === id);
   }
 
+  // Sem cor definida: tenta uma vez a cor principal do escudo e guarda (o editor pode trocar no painel)
+  async function autoColor(club) {
+    const reg = await registry();
+    const r = reg[club.id];
+    if (!r || r.color || r.colorTried || !club.logo) return club;
+    r.colorTried = true;
+    try {
+      const res = await fetchImpl(club.logo, { signal: AbortSignal.timeout(3000) });
+      if (res.ok) { const c = mainColor(decodePng(await res.arrayBuffer())); if (validColor(c)) r.color = c; }
+    } catch {}
+    if (store) try { await store.setJSON('clubs', reg); } catch {}
+    if (mem?.reg) mem = null;
+    return { ...club, color: r.color || '' };
+  }
+
   // Dados da página do clube. Cada parte falha sozinha, sem derrubar a página.
   async function page(slug) {
-    const club = await bySlug(slug);
+    let club = await bySlug(slug);
     if (!club) return null;
+    if (!club.color) club = await autoColor(club);
     const t = now() / 1000;
     const [games, table, own, giro] = await Promise.all([
       core.leagueGames(club.league).then(r => {
