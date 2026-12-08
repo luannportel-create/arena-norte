@@ -95,6 +95,18 @@ const when = ms => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus'
 export const isSubhead = t => t.length <= 70 && !t.includes('\n') && !/[.!?:;,…"”)]$/.test(t) && t.split(/\s+/).length <= 10;
 
 // clubs: [{ slug, name, logo }] dos clubes marcados na matéria (links para a página do clube)
+// Compartilhar: WhatsApp primeiro (principal canal no Norte); link simples, sem script de terceiros
+export function shareBar(title, url) {
+  const t = encodeURIComponent(title), u = encodeURIComponent(url), wa = encodeURIComponent(`${title}\n${url}`);
+  return `<div class="share" aria-label="Compartilhar">
+<span>Compartilhe</span>
+<a class="wa" href="https://wa.me/?text=${wa}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.7 11.7 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>WhatsApp</a>
+<a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">Facebook</a>
+<a href="https://x.com/intent/post?text=${t}&amp;url=${u}" target="_blank" rel="noopener">X</a>
+<button type="button" data-url="${esc(url)}" onclick="navigator.clipboard&amp;&amp;navigator.clipboard.writeText(this.dataset.url).then(()=>{this.textContent='Link copiado'})">Copiar link</button>
+</div>`;
+}
+
 export function articleHtml(n, origin, clubs = []) {
   const url = `${origin}/noticia/${encodeURIComponent(n.slug)}`;
   const paras = n.body.split(/\n\s*\n/).map(p => {
@@ -137,10 +149,11 @@ ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}
 ${photo}
 <div class="body">${paras}</div>
 ${src}
+${shareBar(n.title, url)}
 ${clubs.length ? `<p class="chips">${clubs.map(c => `<a href="/clube/${esc(c.slug)}">${c.logo ? `<img src="${esc(c.logo)}" alt="" width="20" height="20" loading="lazy">` : ''}${esc(c.name)}</a>`).join('')}</p>` : ''}
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>
-<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
+<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/anuncie">Anuncie</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
 </body></html>`;
 }
 
@@ -174,7 +187,7 @@ ${slice.length ? `<ul class="alist">${slice.map(card).join('\n')}</ul>` : '<p cl
 ${nav}
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>
-<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
+<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/anuncie">Anuncie</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
 </body></html>`;
 }
 
@@ -198,7 +211,7 @@ ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\
 <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#fff"/><path d="M3 18c5-3 9 3 14 0s8-4 10-2" stroke="#064e43" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="10" r="4" fill="#ff6a13"/></svg>
 Arena <b>Norte</b></a></div></header>
 ${body}
-<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/clubes">Clubes</a> · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
+<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/clubes">Clubes</a> · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/anuncie">Anuncie</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
 </body></html>`;
 }
 export { esc };

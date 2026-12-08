@@ -83,7 +83,7 @@ export default async (req) => {
   }
   if (url.pathname === '/sitemap.xml') {
     const iso = ms => new Date(ms).toISOString();
-    const pages = ['/', '/noticias', '/clubes', '/sobre', '/contato', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
+    const pages = ['/', '/noticias', '/clubes', '/sobre', '/contato', '/anuncie', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
     const arts = (await news.published(1000)).map(n => `<url><loc>${url.origin}/noticia/${encodeURIComponent(n.slug)}</loc><lastmod>${iso(n.updatedAt || n.publishedAt)}</lastmod></url>`);
     const cl = (await clubs.visible().catch(() => [])).map(c => `<url><loc>${url.origin}/clube/${encodeURIComponent(c.slug)}</loc></url>`);
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...cl, ...arts].join('\n')}\n</urlset>`,

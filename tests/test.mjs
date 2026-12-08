@@ -87,6 +87,8 @@ console.log('ok: todos os testes passaram');
   const html = articleHtml(await n.bySlug(a.slug), 'https://x');
   assert.ok(!html.includes('<script>alert'), 'texto escapado');
   assert.ok(html.includes('og:title'));
+  assert.ok(html.includes('https://wa.me/?text=') && html.includes(encodeURIComponent('https://x/noticia/')), 'botão de WhatsApp com o link da matéria');
+  assert.ok(html.includes('href="/anuncie"'), 'rodapé com Anuncie');
   const base = mockFetch(todayIn());
   const G = (id, h, a, gh, ga) => ({ fixture: { id, timestamp: id, status: { short: 'FT' } }, league: { id: 2, round: '1st Phase - 1' }, teams: { home: { id: h, name: 'T' + h }, away: { id: a, name: 'T' + a } }, goals: { home: gh, away: ga } });
   const fx = async url => {

@@ -44,7 +44,7 @@ http.createServer(async (req, res) => {
     if (ok) runJob({ store: globalThis.__arenaStore, core: null, drafter, input: JSON.parse(Buffer.concat(chunks) || '{}') });
     return;
   }
-  const p = url.pathname === '/' ? '/index.html' : /^\/(admin|sobre|contato|privacidade)$/.test(url.pathname) ? url.pathname + '.html' : url.pathname;
+  const p = url.pathname === '/' ? '/index.html' : /^\/(admin|sobre|contato|anuncie|privacidade)$/.test(url.pathname) ? url.pathname + '.html' : url.pathname;
   try { const b = await readFile(new URL('../public' + p, import.meta.url)); res.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'text/plain' }); res.end(b); }
   catch { res.writeHead(404); res.end(); }
 }).listen(process.env.PORT || 8888, () => console.log('ok'));

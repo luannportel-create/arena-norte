@@ -210,3 +210,19 @@ nav.cats .ddb:hover,nav.cats .ddb[aria-expanded=true]{color:#fff;border-color:va
 .ddm a:hover{background:rgba(255,255,255,.08);color:#fff}
 .ddm .cl{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;flex:none}
 .ddm .cl img{width:16px;height:16px;object-fit:contain}
+
+/* Compartilhar */
+.share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:22px 0 6px}
+.share span{font-size:13px;font-weight:700;color:var(--mut);margin-right:2px}
+.art .share a,.share button{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:600;font-size:14px;line-height:1;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none;cursor:pointer}
+.art .share a.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.share a:hover,.share button:hover{border-color:var(--g2)}
+a.spon{display:block;text-decoration:none}
+a.spon:hover{border-color:var(--g2);color:var(--g2)}
+/* Anuncie */
+.fmt{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 8px;padding:0;list-style:none}
+.fmt li{border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.5}
+.fmt b{display:block;font-size:16px;margin-bottom:4px;color:var(--g2)}
+/* Rodapé sempre no fim da tela, mesmo em páginas curtas */
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+body>footer{margin-top:auto}
