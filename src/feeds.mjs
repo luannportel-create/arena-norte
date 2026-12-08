@@ -184,7 +184,9 @@ export function createFeeds({ store, fetchImpl = fetch, now = () => Date.now(), 
 
   async function list({ uf, limit = 40 } = {}) {
     const [data, h] = await Promise.all([current(), hidden()]);
-    return { at: data.at, items: data.items.filter(i => !h.has(i.id) && (!uf || i.uf === uf)).slice(0, limit) };
+    // filtro aplicado também na leitura: mudança de regra vale na hora, sem esperar a próxima busca
+    const ok = i => { const src = sources.find(x => x.id === i.sourceId); return src && classify(i.title, src); };
+    return { at: data.at, items: data.items.filter(i => !h.has(i.id) && (!uf || i.uf === uf) && ok(i)).slice(0, limit) };
   }
   async function admin({ force = false } = {}) {
     const [data, h, meta] = [await current({ force }), await hidden(), await get('feedmeta', {})];

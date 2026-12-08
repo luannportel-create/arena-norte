@@ -215,5 +215,10 @@ console.log('ok: todos os testes passaram');
   assert.equal(ad.sources.find(s => s.id === 'c').ok, false);
   await fe.setHidden(r.items[0].id, true);
   assert.equal((await fe.list()).items.length, 1, 'ocultada some do site');
+  // manchete guardada antes de uma regra nova: some na leitura, sem esperar nova busca
+  const saved = JSON.parse(kv.get('feed'));
+  saved.items.push({ id: 'aaaaaaaaaaaa', title: 'Copa Rio Branco Sub-9 tem semifinalistas definidos', link: 'https://x/9', ts: now, source: 'Fonte B', sourceId: 'b', uf: 'AC' });
+  kv.set('feed', JSON.stringify(saved));
+  assert.ok(!(await fe.list()).items.some(i => i.id === 'aaaaaaaaaaaa'));
   console.log('ok: giro do norte');
 }

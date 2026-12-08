@@ -208,7 +208,7 @@ async function loadGiro() {
     const { items } = await get('/api/feed');
     if (!items.length) return;
     giro = items;
-    const ufs = [...new Set(items.map(i => i.uf).filter(Boolean))].sort();
+    const ufs = Object.keys(UFS).filter(u => items.some(i => i.uf === u)); // mesma ordem do menu: AM, PA, RR, AC, AP, RO, TO
     $('gfilt').innerHTML = [['', 'Todos'], ...ufs.map(u => [u, UFS[u] || u])].map(([u, n]) => `<button class="fbtn" data-uf="${u}" aria-pressed="${u === gUf}">${esc(n)}</button>`).join('');
     drawGiro();
     $('giro').hidden = false;
