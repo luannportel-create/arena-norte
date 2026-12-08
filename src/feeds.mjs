@@ -5,22 +5,20 @@ import { createHash } from 'node:crypto';
 // scope 'regional': o feed inteiro já é do esporte da região (aceita tudo, menos outros esportes)
 // scope 'general': portal com tudo; só entra manchete com clube/competição do Norte
 export const SOURCES = [
-  { id: 'ge-pa', name: 'ge Pará', site: 'https://ge.globo.com/pa/', feed: 'https://ge.globo.com/rss/ge/pa/', uf: 'PA', scope: 'regional' },
-  { id: 'ge-am', name: 'ge Amazonas', site: 'https://ge.globo.com/am/', feed: 'https://ge.globo.com/rss/ge/am/', uf: 'AM', scope: 'regional' },
-  { id: 'ge-rr', name: 'ge Roraima', site: 'https://ge.globo.com/rr/', feed: 'https://ge.globo.com/rss/ge/rr/', uf: 'RR', scope: 'regional' },
-  { id: 'ge-ac', name: 'ge Acre', site: 'https://ge.globo.com/ac/', feed: 'https://ge.globo.com/rss/ge/ac/', uf: 'AC', scope: 'regional' },
-  { id: 'ge-ap', name: 'ge Amapá', site: 'https://ge.globo.com/ap/', feed: 'https://ge.globo.com/rss/ge/ap/', uf: 'AP', scope: 'regional' },
-  { id: 'ge-ro', name: 'ge Rondônia', site: 'https://ge.globo.com/ro/', feed: 'https://ge.globo.com/rss/ge/ro/', uf: 'RO', scope: 'regional' },
-  { id: 'ge-to', name: 'ge Tocantins', site: 'https://ge.globo.com/to/', feed: 'https://ge.globo.com/rss/ge/to/', uf: 'TO', scope: 'regional' },
-  { id: 'oliberal', name: 'O Liberal', site: 'https://www.oliberal.com/esportes', feed: 'https://www.oliberal.com/rss', uf: 'PA', scope: 'general' },
-  { id: 'dol', name: 'Diário do Pará', site: 'https://diariodopara.com.br/bola/', feed: 'https://diariodopara.com.br/feed/', uf: 'PA', scope: 'general' },
-  { id: 'acritica', name: 'A Crítica', site: 'https://www.acritica.com/esportes', feed: 'https://www.acritica.com/feed', uf: 'AM', scope: 'general' },
-  { id: 'portalamazonia', name: 'Portal Amazônia', site: 'https://portalamazonia.com/', feed: 'https://portalamazonia.com/feed', uf: 'AM', scope: 'general' },
-  { id: 'redeonda', name: 'Rede Onda Digital', site: 'https://redeondadigital.com.br/', feed: 'https://redeondadigital.com.br/feed', uf: 'AM', scope: 'general' },
-  { id: 'remo', name: 'Clube do Remo', site: 'https://clubedoremo.com.br/', feed: 'https://clubedoremo.com.br/feed', uf: 'PA', scope: 'regional', club: true },
-  { id: 'paysandu', name: 'Paysandu', site: 'https://www.paysandu.com.br/', feed: 'https://www.paysandu.com.br/feed', uf: 'PA', scope: 'regional', club: true },
-  { id: 'manausfc', name: 'Manaus FC', site: 'https://manausfc.com.br/', feed: 'https://manausfc.com.br/feed', uf: 'AM', scope: 'regional', club: true },
-  { id: 'amazonasfc', name: 'Amazonas FC', site: 'https://amazonasfc.com.br/', feed: 'https://amazonasfc.com.br/feed', uf: 'AM', scope: 'regional', club: true },
+  { id: 'ge-pa', name: 'ge Pará', site: 'https://ge.globo.com/pa/', feeds: ['https://ge.globo.com/rss/ge/pa/'], uf: 'PA', scope: 'regional' },
+  { id: 'ge-am', name: 'ge Amazonas', site: 'https://ge.globo.com/am/', feeds: ['https://ge.globo.com/rss/ge/am/'], uf: 'AM', scope: 'regional' },
+  { id: 'ge-rr', name: 'ge Roraima', site: 'https://ge.globo.com/rr/', feeds: ['https://ge.globo.com/rss/ge/rr/'], uf: 'RR', scope: 'regional' },
+  { id: 'ge-ac', name: 'ge Acre', site: 'https://ge.globo.com/ac/', feeds: ['https://ge.globo.com/rss/ge/ac/'], uf: 'AC', scope: 'regional' },
+  { id: 'ge-ap', name: 'ge Amapá', site: 'https://ge.globo.com/ap/', feeds: ['https://ge.globo.com/rss/ge/ap/'], uf: 'AP', scope: 'regional' },
+  { id: 'ge-ro', name: 'ge Rondônia', site: 'https://ge.globo.com/ro/', feeds: ['https://ge.globo.com/rss/ge/ro/'], uf: 'RO', scope: 'regional' },
+  { id: 'ge-to', name: 'ge Tocantins', site: 'https://ge.globo.com/to/', feeds: ['https://ge.globo.com/rss/ge/to/'], uf: 'TO', scope: 'regional' },
+  { id: 'oliberal', name: 'O Liberal', site: 'https://www.oliberal.com/esportes', feeds: ['https://www.oliberal.com/rss'], uf: 'PA', scope: 'general' },
+  // portais gerais: tenta primeiro o feed só de esportes (categoria), depois o geral
+  { id: 'dol', name: 'Diário do Pará', site: 'https://diariodopara.com.br/bola/', feeds: ['https://diariodopara.com.br/bola/feed/', 'https://diariodopara.com.br/category/bola/feed/', 'https://diariodopara.com.br/feed/'], uf: 'PA', scope: 'general' },
+  { id: 'acritica', name: 'A Crítica', site: 'https://www.acritica.com/esportes', feeds: ['https://www.acritica.com/esportes/feed', 'https://www.acritica.com/category/esportes/feed', 'https://www.acritica.com/feed'], uf: 'AM', scope: 'general' },
+  { id: 'portalamazonia', name: 'Portal Amazônia', site: 'https://portalamazonia.com/', feeds: ['https://portalamazonia.com/esportes/feed', 'https://portalamazonia.com/category/esportes/feed', 'https://portalamazonia.com/feed'], uf: 'AM', scope: 'general' },
+  // Fora por enquanto (testado em 08/12): Rede Onda Digital e Clube do Remo bloqueiam leitura (403);
+  // Paysandu, Manaus FC e Amazonas FC sem feed. O ge já cobre esses clubes.
 ];
 
 // Termos que identificam o futebol do Norte. "forte": basta aparecer. "fraco": precisa de palavra de futebol junto.
@@ -45,7 +43,8 @@ const WEAK = [
   T('palmas|aragua[íi]na', 'TO'),
 ];
 const FOOTBALL = /futebol|gol|jogo|partida|t[ée]cnico|treinador|elenco|contrat|refor[çc]o|estadual|s[ée]rie [a-d]|copa|campeonato|cl[áa]ssico|rodada|tabela|escala[çc]|venc[ei]|empat|derrot|atacante|zagueiro|meia|goleiro|volante|lateral|torcida|est[áa]dio|mangueir[aã]o|baen[aã]o|curuzu|colina|sub-\d+/i;
-const OTHER_SPORT = /v[ôo]lei|basquete|canoagem|nata[çc][aã]o|jud[ôo]|\bmma\b|\bufc\b|t[êe]nis|atletismo|handebol|surfe|skate|ciclismo|f[óo]rmula 1|\bf1\b|boxe|xadrez|jiu-jitsu/i;
+// Fora do Giro: outros esportes, futsal e base abaixo do sub-17 (decisão editorial; ajuste aqui)
+const OTHER_SPORT = /v[ôo]lei|basquete|canoagem|nata[çc][aã]o|jud[ôo]|\bmma\b|\bufc\b|t[êe]nis|atletismo|handebol|surfe|skate|ciclismo|f[óo]rmula 1|\bf1\b|boxe|xadrez|jiu-?j[íi]tsu|kickboxing|\bk-?1\b|cintur[ãa]o|automobilismo|kart|artes marciais|muay thai|carat[êe]|karat[êe]|taekwondo|maratona|corrida de rua|beach tennis|futev[ôo]lei|futebol de areia|beach soccer|e-?sports|lutador|futsal|sub-(?:7|8|9|10|11|12|13|14|15)\b/i;
 
 export function classify(title, src) {
   const t = String(title || '');
@@ -112,7 +111,7 @@ export function createFeeds({ store, fetchImpl = fetch, now = () => Date.now(), 
 
   async function readSource(src, known) {
     const tried = [];
-    for (const url of [known, src.feed].filter((u, i, a) => u && a.indexOf(u) === i)) {
+    for (const url of [known, ...(src.feeds || [src.feed])].filter((u, i, a) => u && a.indexOf(u) === i)) {
       try { const items = parseFeed(await grab(url)); if (items.length) return { url, items }; tried.push(`${url}: sem itens`); }
       catch (e) { tried.push(`${url}: ${e.message}`); }
     }
@@ -133,10 +132,14 @@ export function createFeeds({ store, fetchImpl = fetch, now = () => Date.now(), 
     deadline = Date.now() + BUDGET;
     const meta = await get('feedmeta', {});
     const old = await get('feed', { at: 0, items: [] });
-    const byId = new Map(old.items.filter(i => t - i.ts < MAX_AGE).map(i => [i.id, i]));
+    const srcById = new Map(sources.map(x => [x.id, x]));
+    // reaplica o filtro atual nas manchetes guardadas (regra nova vale para as antigas)
+    const byId = new Map(old.items.filter(i => t - i.ts < MAX_AGE && srcById.has(i.sourceId) && classify(i.title, srcById.get(i.sourceId))).map(i => [i.id, i]));
     await Promise.all(sources.map(async src => {
       try {
-        const { url, items } = await readSource(src, meta[src.id]?.url);
+        const cfg = (src.feeds || [src.feed]).join(' ');
+        // endereço já descoberto só vale se a lista de feeds da fonte não mudou
+        const { url, items } = await readSource(src, meta[src.id]?.cfg === cfg ? meta[src.id].url : '');
         let kept = 0;
         for (const it of items) {
           const c = classify(it.title, src);
@@ -147,7 +150,7 @@ export function createFeeds({ store, fetchImpl = fetch, now = () => Date.now(), 
           if (!byId.has(id)) byId.set(id, { id, title: it.title, link: it.link, ts, source: src.name, sourceId: src.id, uf: c.uf, club: !!src.club });
           kept++;
         }
-        meta[src.id] = { ok: true, url, count: items.length, kept, at: t };
+        meta[src.id] = { ok: true, url, cfg, count: items.length, kept, at: t };
       } catch (e) {
         meta[src.id] = { ...meta[src.id], ok: false, err: String(e.message).slice(0, 400), at: t };
       }

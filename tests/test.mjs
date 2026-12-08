@@ -186,6 +186,12 @@ console.log('ok: todos os testes passaram');
   assert.equal(parseFeed(atom)[0].title, 'Paysandu acerta com zagueiro & lateral');
   assert.equal(discoverFeed('<link rel="alternate" type="application/rss+xml" href="/rss.xml">', 'https://x.com/a/'), 'https://x.com/rss.xml');
   assert.equal(classify('Prefeitura anuncia obras', { scope: 'general', uf: 'PA' }), null);
+  const reg = { scope: 'regional', uf: 'AP' };
+  for (const t of ['Copa Promessas K1 Amador chega à 8ª edição com três disputas de cinturão', 'Após perder o pai, amazonense de 15 anos se torna mundial de Jiu-Jítsu',
+    'Automobilismo e artes marciais dominam fim de semana em Roraima', 'Juventude vira sobre o ECT Tailândia e é campeão do Paraense de Futsal Adulto 2026',
+    'Copa Rio Branco Sub-9 tem semifinalistas definidos']) assert.equal(classify(t, reg), null, t);
+  for (const t of ['União vence e garante primeira vaga na final do Tocantinense Sub-17', 'Baré apresenta elenco para temporada 2027', 'E.C. Macapá lança campanha para arrecadar recursos para a Copinha'])
+    assert.ok(classify(t, reg), t);
   const now = Date.parse('2026-12-08T12:00:00Z');
   const d = new Date(now - 3600e3).toUTCString();
   const sources = [
