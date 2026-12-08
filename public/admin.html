@@ -60,6 +60,17 @@
         <p class="msg" id="amsg" role="status"></p>
         <div id="ainfo" class="ainfo" hidden></div>
       </details>
+      <details class="card ai" id="rd">
+        <summary><span class="hd">Matéria da rodada</span> <span class="hint">resultados ou agenda montados com os dados do site; você revisa e publica</span></summary>
+        <div class="two">
+          <div><label for="rlg">Campeonato</label><select id="rlg"></select></div>
+          <div><label for="rkind">Tipo</label><select id="rkind"><option value="results">Resultados da rodada</option><option value="agenda">Agenda (próximos jogos)</option></select></div>
+        </div>
+        <label for="rround">Rodada</label>
+        <select id="rround"><option value="">Escolha o campeonato</option></select>
+        <div class="row"><span class="hint" id="rinfo"></span><button class="btn" type="button" id="rgen">Montar matéria</button></div>
+        <p class="msg" id="rmsg" role="status"></p>
+      </details>
       <form class="card" id="nform">
         <h2 class="hd" id="ftitle">Nova notícia</h2>
         <input type="hidden" id="nid">

@@ -317,3 +317,32 @@ console.log('ok: todos os testes passaram');
   await assert.rejects(createCore({ key: 'x', fetchImpl, store: null }).fixtures(todayIn(), {}), e => e.code === 'quota');
   console.log('ok: último dado bom quando a API falha');
 }
+{
+  const { listRounds, suggest, roundDraft } = await import('../src/rounds.mjs');
+  const T = (id, name) => ({ id, name });
+  const R = T(1, 'Remo'), P = T(2, 'Paysandu'), U = T(3, 'Tuna Luso'), A = T(4, 'Águia de Marabá');
+  const d0 = Date.UTC(2027, 0, 9, 19) / 1000, D = 86400;
+  const g = (round, ts, h, a, gh, ga, status = 'FT', venue = 'Baenão') => ({ round, ts, home: h, away: a, gh, ga, status, venue, city: 'Belém' });
+  const games = [
+    g('1st Phase - 1', d0, R, U, 3, 0), g('1st Phase - 1', d0 + 3600, P, A, 1, 1),
+    g('1st Phase - 2', d0 + 7 * D, U, P, 0, 2), g('1st Phase - 2', d0 + 7 * D + 3600, A, R, null, null, 'NS', 'Zinho Oliveira'),
+    g('1st Phase - Quarter-finals', d0 + 30 * D, R, P, null, null, 'NS'),
+  ];
+  const comp = { name: 'Paraense', kind: 'state', uf: 'PA' };
+  const rounds = listRounds(games);
+  assert.deepEqual(rounds.map(r => r.label), ['1ª rodada da 1ª fase', '2ª rodada da 1ª fase', 'quartas de final da 1ª fase']);
+  assert.deepEqual(suggest(rounds, d0 + 7 * D + 100), { results: '1st Phase - 2', agenda: '1st Phase - 2' });
+  const r1 = roundDraft({ comp, season: 2027, games, round: '1st Phase - 1', kind: 'results' });
+  assert.equal(r1.title, 'Campeonato Paraense 2027: os resultados da 1ª rodada da 1ª fase');
+  assert.equal(r1.tag, 'Parazão');
+  assert.ok(r1.body.includes('Remo 3 x 0 Tuna Luso') && r1.body.includes('Maior vitória: Remo 3 x 0 Tuna Luso.') && r1.body.includes('1º Remo: 3 pontos'));
+  assert.ok(r1.summary.includes('Remo lidera'));
+  assert.deepEqual(r1.clubs.sort(), [1, 2, 3, 4]);
+  const r2 = roundDraft({ comp, season: 2027, games, round: '1st Phase - 2', kind: 'results' });
+  assert.ok(r2.body.includes('## Ainda falta') && r2.body.includes('Águia de Marabá x Remo'));
+  const ag = roundDraft({ comp, season: 2027, games, round: '1st Phase - Quarter-finals', kind: 'agenda' });
+  assert.equal(ag.title, 'Campeonato Paraense 2027: veja os jogos das quartas de final da 1ª fase');
+  assert.ok(ag.body.startsWith('As quartas de final') && ag.body.includes('Remo x Paysandu: ') && ag.body.includes('Baenão (Belém)'));
+  assert.throws(() => roundDraft({ comp, season: 2027, games, round: '1st Phase - Quarter-finals', kind: 'results' }), e => e.code === 'invalid');
+  console.log('ok: matéria da rodada');
+}

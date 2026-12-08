@@ -273,6 +273,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
       home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo },
       away: { id: f.teams.away.id, name: f.teams.away.name, logo: f.teams.away.logo },
       gh: f.goals?.home ?? null, ga: f.goals?.away ?? null,
+      venue: f.fixture.venue?.name || null, city: f.fixture.venue?.city || null,
     }));
     const past = yr < Number(todayIn().slice(0, 4));
     await sset(k, games, past ? 7 * 86400e3 : 30 * 60e3);

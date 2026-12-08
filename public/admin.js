@@ -309,6 +309,7 @@ async function loadComps() {
     const states = competitions.filter(c => c.kind === 'state');
     $('alg').innerHTML = '<option value="">Nenhuma</option>' + competitions.map(c => `<option value="${esc(c.id)}">${esc(c.name.replace('Serie', 'Série'))}${c.uf ? ` (${esc(c.uf)})` : ''}</option>`).join('');
     $('clg2').innerHTML = '<option value="">Sem escudo</option>' + states.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.uf)})</option>`).join('');
+    $('rlg').innerHTML = '<option value="">Escolha</option>' + competitions.map(c => `<option value="${esc(c.id)}">${esc(c.name.replace('Serie', 'Série'))}${c.uf ? ` (${esc(c.uf)})` : ''}</option>`).join('');
     $('clg').innerHTML = states.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.uf)})</option>`).join('');
     loadTeams();
   } catch (e) { msg($('cmsg'), ERR[e.code] || 'Erro ao carregar competições.', 'err'); }
@@ -421,6 +422,38 @@ $('kdetect').addEventListener('click', async () => {
   $('kdetect').disabled = false;
   msg($('kmsg'), `${ok} de ${rows.length} clubes com cor detectada e salva. Confira na lista e ajuste se precisar.`, 'ok');
   loadClubs();
+});
+
+// ---------- matéria da rodada ----------
+let rinfo = null;
+async function loadRounds() {
+  rinfo = null; $('rround').innerHTML = '<option value="">Carregando…</option>'; msg($('rmsg'), ''); $('rinfo').textContent = '';
+  if (!$('rlg').value) { $('rround').innerHTML = '<option value="">Escolha o campeonato</option>'; return; }
+  try { rinfo = await call('/api/admin/round?league=' + $('rlg').value); }
+  catch (e) { $('rround').innerHTML = '<option value="">—</option>'; msg($('rmsg'), ERR[e.code] || 'Não foi possível carregar as rodadas.', 'err'); return; }
+  pickRound();
+}
+function pickRound() {
+  if (!rinfo) return;
+  const kind = $('rkind').value, sel = rinfo.suggest[kind];
+  $('rround').innerHTML = rinfo.rounds.length ? rinfo.rounds.map(r => `<option value="${esc(r.round)}" ${r.round === sel ? 'selected' : ''}>${esc(r.label)} · ${r.done}/${r.total} jogos encerrados</option>`).join('')
+    : '<option value="">Sem jogos nesta temporada</option>';
+  $('rinfo').textContent = `Temporada ${rinfo.season}${rinfo.fallback ? ' (o plano atual da API não libera a temporada em andamento)' : ''}`;
+}
+$('rlg').addEventListener('change', loadRounds);
+$('rkind').addEventListener('change', pickRound);
+$('rgen').addEventListener('click', async () => {
+  if (!$('rround').value) { msg($('rmsg'), 'Escolha o campeonato e a rodada.', 'err'); return; }
+  $('rgen').disabled = true;
+  try {
+    const { draft } = await call(`/api/admin/round?league=${$('rlg').value}&round=${encodeURIComponent($('rround').value)}&kind=${$('rkind').value}`);
+    fill(null);
+    $('ntitle').value = draft.title; $('ntag').value = draft.tag; $('nsum').value = draft.summary; $('nbody').value = draft.body;
+    $('nsrc').value = 'Arena Norte'; clubTouched = true; setClubs(draft.clubs); refreshAuto();
+    msg($('rmsg'), 'Matéria montada no formulário abaixo. Revise, acrescente o que quiser e clique em Publicar.', 'ok');
+    $('ntitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) { msg($('rmsg'), e.code === 'invalid' ? e.message : (ERR[e.code] || 'Não foi possível montar a matéria.'), 'err'); }
+  finally { $('rgen').disabled = false; }
 });
 
 if (pw) enter();

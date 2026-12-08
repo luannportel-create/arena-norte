@@ -189,7 +189,7 @@ const ago = ms => {
 const crest = (src, size = 20) => src ? `<img src="${esc(src)}" alt="" width="${size}" height="${size}" loading="lazy">` : '';
 const pt = s => String(s || '').replace(/\bSerie\b/, 'Série');
 // "1st Phase - 3" → "1ª fase, rodada 3"
-const roundPt = r => String(r || '').replace(/^(\d)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/Regular Season/i, 'Fase de grupos')
+export const roundPt = r => String(r || '').replace(/^(\d)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/Regular Season/i, 'Fase de grupos')
   .replace(/ - (\d+)$/, ', rodada $1').replace(/Quarter-finals/i, 'quartas de final').replace(/Semi-finals/i, 'semifinal').replace(/\bFinals?\b/i, 'final')
   .replace(/^Championship/i, 'Decisão');
 

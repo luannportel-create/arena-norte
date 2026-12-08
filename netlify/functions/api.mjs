@@ -7,6 +7,7 @@ import { jobKey, validId } from '../../src/draft.mjs';
 import { createImages } from '../../src/images.mjs';
 import { createFeeds } from '../../src/feeds.mjs';
 import { createClubs, clubHtml, clubsIndexHtml } from '../../src/clubs.mjs';
+import { listRounds, suggest, roundDraft } from '../../src/rounds.mjs';
 
 let core, news, images, feeds, clubs, store;
 const LIVE_TTL = Number(process.env.LIVE_TTL || 120); // segundos de cache dos jogos de hoje
@@ -168,6 +169,14 @@ export default async (req) => {
       if (a === 'clubs' && req.method === 'POST') {
         try { return reply({ club: await clubs.save(await req.json()) }, 200); }
         catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid' }, 400); throw e; }
+      }
+      if (a === 'round') {
+        // Sem rodada: lista as rodadas. Com rodada: devolve o rascunho da matéria (não salva nada)
+        const g = await core.leagueGames(url.searchParams.get('league'));
+        const round = url.searchParams.get('round');
+        if (!round) { const rounds = listRounds(g.games); return reply({ comp: g.comp, season: g.season, fallback: g.fallback, rounds, suggest: suggest(rounds) }, 200); }
+        try { return reply({ draft: roundDraft({ comp: g.comp, season: g.season, games: g.games, round, kind: url.searchParams.get('kind') }) }, 200); }
+        catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message }, 400); throw e; }
       }
       if (a === 'teams') return reply(await core.leagueTeams(url.searchParams.get('league')), 200);
       if (a === 'fixes' && req.method === 'GET') return reply(await core.loadFixes(), 200);
