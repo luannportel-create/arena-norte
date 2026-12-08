@@ -202,3 +202,11 @@ nav.cats .cl img{width:16px;height:16px;object-fit:contain}
 .ufnav a{border:1px solid var(--line);border-radius:18px;padding:6px 14px;font-weight:600;font-size:14px}
 .ufnav a:hover{border-color:var(--g2);color:var(--g2)}
 .club .cb[id]{scroll-margin-top:80px}
+nav.cats .ddb{flex:none;display:inline-flex;align-items:center;gap:6px;padding:11px 12px;font:600 14px Figtree,sans-serif;color:rgba(255,255,255,.85);background:none;border:0;border-bottom:3px solid transparent;cursor:pointer}
+nav.cats .ddb:hover,nav.cats .ddb[aria-expanded=true]{color:#fff;border-color:var(--o)}
+.ddm{background:#032e28;overflow-x:auto;scrollbar-width:none}
+.ddm .w{display:flex;flex-wrap:wrap;gap:4px 2px;padding-block:4px}
+.ddm a{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;font-size:14px;font-weight:600;color:rgba(255,255,255,.85);border-radius:8px;cursor:pointer}
+.ddm a:hover{background:rgba(255,255,255,.08);color:#fff}
+.ddm .cl{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;flex:none}
+.ddm .cl img{width:16px;height:16px;object-fit:contain}

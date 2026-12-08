@@ -191,7 +191,13 @@ async function loadComps() {
     const d = await get('/api/competitions');
     st.comps = d.competitions.filter(c => c.standings);
     $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
-    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${c.logo ? `<span class="cl"><img src="${esc(c.logo)}" alt="" width="16" height="16" loading="lazy"></span>` : ''}${esc(ptName(c.name))}</a>`).join('') + '<a href="/clubes">Clubes</a>';
+    // Estaduais agrupados num botão (abre uma segunda linha); nacionais direto no menu
+    const item = c => `<a data-l="${esc(c.id)}">${c.logo ? `<span class="cl"><img src="${esc(c.logo)}" alt="" width="16" height="16" loading="lazy"></span>` : ''}${esc(ptName(c.name))}</a>`;
+    const states = st.comps.filter(c => c.kind === 'state').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), others = st.comps.filter(c => c.kind !== 'state');
+    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' +
+      (states.length ? '<button type="button" class="ddb" id="ddb" aria-expanded="false" aria-controls="ddm">Estaduais <span aria-hidden="true">▾</span></button>' : '') +
+      others.map(item).join('') + '<a href="/clubes">Clubes</a>';
+    $('ddmi').innerHTML = states.map(item).join('');
     st.league = st.comps[0]?.id ?? null;
   } catch (e) {
     $('stand').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
@@ -207,11 +213,18 @@ $('today').addEventListener('click', () => { st.date = todayStr(); loadGames(); 
 $('date').addEventListener('change', e => { if (e.target.value) { st.date = e.target.value; loadGames(); } });
 $('filt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.filter = b.dataset.c; renderGames(); } });
 $('league').addEventListener('change', e => { st.league = Number(e.target.value); loadStand(); });
-$('nav').addEventListener('click', e => {
+const pickLeague = e => {
   const a = e.target.closest('a[data-l]'); if (!a) return;
+  $('ddm').hidden = true; $('ddb')?.setAttribute('aria-expanded', 'false');
   st.league = Number(a.dataset.l); $('league').value = a.dataset.l; loadStand();
   $('tabela').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+};
+$('nav').addEventListener('click', e => {
+  const b = e.target.closest('#ddb');
+  if (b) { const open = $('ddm').hidden; $('ddm').hidden = !open; b.setAttribute('aria-expanded', String(open)); return; }
+  pickLeague(e);
 });
+$('ddm').addEventListener('click', pickLeague);
 
 const ago = ms => {
   const m = Math.round((Date.now() - ms) / 60000);
