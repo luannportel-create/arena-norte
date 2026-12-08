@@ -2,7 +2,7 @@
 // Variáveis no Netlify: API_FOOTBALL_KEY (dados) e ADMIN_PASSWORD (painel do editor).
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { createCore, ApiError, todayIn } from '../../src/core.mjs';
-import { createNews, articleHtml } from '../../src/news.mjs';
+import { createNews, articleHtml, listHtml } from '../../src/news.mjs';
 import { jobKey, validId } from '../../src/draft.mjs';
 import { createImages } from '../../src/images.mjs';
 import { createFeeds } from '../../src/feeds.mjs';
@@ -43,6 +43,11 @@ export default async (req) => {
   const url = new URL(req.url);
 
   // Página pública da notícia (HTML pronto para Google e WhatsApp)
+  if (url.pathname === '/noticias' || url.pathname === '/noticias/') {
+    return new Response(listHtml(await news.published(5000), url.origin, Number(url.searchParams.get('p')) || 1), { headers: {
+      'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
+      'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
+  }
   if (url.pathname.startsWith('/noticia/')) {
     const n = await news.bySlug(decodeURIComponent(url.pathname.slice(9)));
     if (!n) return new Response('<!DOCTYPE html><meta charset="utf-8"><title>Notícia não encontrada</title><p>Notícia não encontrada. <a href="/">Voltar</a></p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
@@ -59,7 +64,7 @@ export default async (req) => {
   }
   if (url.pathname === '/sitemap.xml') {
     const iso = ms => new Date(ms).toISOString();
-    const pages = ['/', '/sobre', '/contato', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
+    const pages = ['/', '/noticias', '/sobre', '/contato', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
     const arts = (await news.published(1000)).map(n => `<url><loc>${url.origin}/noticia/${encodeURIComponent(n.slug)}</loc><lastmod>${iso(n.updatedAt || n.publishedAt)}</lastmod></url>`);
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...arts].join('\n')}\n</urlset>`,
       { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600', 'netlify-cdn-cache-control': 'public, durable, s-maxage=600' } });
@@ -152,4 +157,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/*', '/noticia/*', '/img/*', '/robots.txt', '/sitemap.xml'] };
+export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/img/*', '/robots.txt', '/sitemap.xml'] };

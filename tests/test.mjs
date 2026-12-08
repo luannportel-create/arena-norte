@@ -222,3 +222,11 @@ console.log('ok: todos os testes passaram');
   assert.ok(!(await fe.list()).items.some(i => i.id === 'aaaaaaaaaaaa'));
   console.log('ok: giro do norte');
 }
+{
+  const { listHtml } = await import('../src/news.mjs');
+  const items = Array.from({ length: 45 }, (_, i) => ({ slug: 's' + i, title: 'Notícia ' + i, summary: '', tag: '', publishedAt: 1e12 - i * 1e6 }));
+  const p1 = listHtml(items, 'https://x');
+  assert.ok(p1.includes('Página 1 de 3') && p1.includes('/noticias?p=2') && p1.includes('Notícia 19') && !p1.includes('Notícia 20<'));
+  assert.ok(listHtml(items, 'https://x', 3).includes('Notícia 44') && listHtml(items, 'https://x', 99).includes('Página 3 de 3'));
+  console.log('ok: página de notícias');
+}

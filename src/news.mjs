@@ -136,3 +136,37 @@ ${src}
 <footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
 </body></html>`;
 }
+
+// Lista de todas as notícias publicadas (página /noticias), 20 por página
+export function listHtml(items, origin, page = 1, per = 20) {
+  const pages = Math.max(1, Math.ceil(items.length / per));
+  const p = Math.min(Math.max(1, page), pages);
+  const slice = items.slice((p - 1) * per, p * per);
+  const day = ms => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(ms));
+  const card = n => `<li><a href="/noticia/${encodeURIComponent(n.slug)}">
+${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading="lazy" width="1200" height="675">` : ''}
+<span>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<b>${esc(n.title)}</b>${n.summary ? `<span class="sum">${esc(n.summary)}</span>` : ''}<span class="meta">${esc(day(n.publishedAt))}</span></span></a></li>`;
+  const nav = pages > 1 ? `<nav class="pager" aria-label="Páginas">${p > 1 ? `<a href="/noticias${p - 1 > 1 ? `?p=${p - 1}` : ''}">← Mais recentes</a>` : '<span></span>'}<span>Página ${p} de ${pages}</span>${p < pages ? `<a href="/noticias?p=${p + 1}">Mais antigas →</a>` : '<span></span>'}</nav>` : '';
+  const url = `${origin}/noticias${p > 1 ? `?p=${p}` : ''}`;
+  return `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notícias${p > 1 ? ` (página ${p})` : ''} | Arena Norte</title>
+<meta name="description" content="Todas as notícias do Arena Norte sobre o futebol da Região Norte.">
+<link rel="canonical" href="${esc(url)}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head><body>
+<header><div class="w top"><a class="logo hd" href="/" aria-label="Arena Norte, início">
+<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#fff"/><path d="M3 18c5-3 9 3 14 0s8-4 10-2" stroke="#064e43" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="10" r="4" fill="#ff6a13"/></svg>
+Arena <b>Norte</b></a></div></header>
+<main class="w art list">
+<h1 class="hd">Notícias</h1>
+${slice.length ? `<ul class="alist">${slice.map(card).join('\n')}</ul>` : '<p class="meta">Nenhuma notícia publicada ainda.</p>'}
+${nav}
+<p><a class="back" href="/">← Placar e tabelas</a></p>
+</main>
+<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
+</body></html>`;
+}
