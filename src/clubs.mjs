@@ -4,8 +4,8 @@ import { norm } from './core.mjs';
 import { slugify, pageHtml, esc } from './news.mjs';
 import { decodePng, mainColor } from './png.mjs';
 
-// Os sete estados do Norte, nesta ordem na página Clubes
-export const CLUB_UFS = ['AM', 'PA', 'RR', 'AC', 'AP', 'RO', 'TO'];
+// Os sete estados do Norte, em ordem alfabética (Acre, Amapá, Amazonas, Pará, Rondônia, Roraima, Tocantins)
+export const CLUB_UFS = ['AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO'];
 export const UF_NAME = { AM: 'Amazonas', PA: 'Pará', RR: 'Roraima', AC: 'Acre', AP: 'Amapá', RO: 'Rondônia', TO: 'Tocantins' };
 
 // Apelidos padrão (o editor pode trocar no painel).
