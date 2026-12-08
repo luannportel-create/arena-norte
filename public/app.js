@@ -194,8 +194,36 @@ async function loadNews() {
   } catch {}
 }
 
+// Giro do Norte: manchetes de outros sites, com link para a fonte
+const UFS = { AM: 'Amazonas', PA: 'Pará', RR: 'Roraima', AC: 'Acre', AP: 'Amapá', RO: 'Rondônia', TO: 'Tocantins' };
+let giro = [], gUf = '';
+function drawGiro() {
+  const list = giro.filter(i => !gUf || i.uf === gUf).slice(0, 20);
+  $('glist').innerHTML = list.length ? list.map(i => `<li><a href="${esc(i.link)}" target="_blank" rel="noopener">
+    <span class="gt2">${esc(i.title)}</span><span class="meta">${esc(i.source)}${i.uf ? ' · ' + esc(i.uf) : ''} · ${esc(ago(i.ts))} <span aria-hidden="true">↗</span></span></a></li>`).join('')
+    : '<li class="empty">Nenhuma manchete deste estado agora.</li>';
+}
+async function loadGiro() {
+  try {
+    const { items } = await get('/api/feed');
+    if (!items.length) return;
+    giro = items;
+    const ufs = [...new Set(items.map(i => i.uf).filter(Boolean))].sort();
+    $('gfilt').innerHTML = [['', 'Todos'], ...ufs.map(u => [u, UFS[u] || u])].map(([u, n]) => `<button class="fbtn" data-uf="${u}" aria-pressed="${u === gUf}">${esc(n)}</button>`).join('');
+    drawGiro();
+    $('giro').hidden = false;
+  } catch {}
+}
+$('gfilt').addEventListener('click', e => {
+  const b = e.target.closest('[data-uf]'); if (!b) return;
+  gUf = b.dataset.uf;
+  $('gfilt').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawGiro();
+});
+
 async function start() {
   loadNews();
+  loadGiro();
   if (!(await loadComps())) return;
   await loadGames();
   await loadStand();

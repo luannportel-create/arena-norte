@@ -7,11 +7,19 @@ process.env.API_FOOTBALL_KEY = process.env.MOCK_NOKEY ? '' : 'teste';
 process.env.ADMIN_PASSWORD ||= 'senha-teste-123';
 const realFetch = globalThis.fetch;
 const mf = mockFetch(todayIn());
+// Feeds FICTÍCIOS para o Giro do Norte
+function sampleRss(uf) {
+  const t = uf === 'PA' ? ['Remo anuncia volante para a temporada 2027', 'Paysandu define elenco para a estreia no Parazão', 'Tuna Luso confirma técnico', 'Vôlei: equipe paraense vence torneio']
+    : ['Manaus FC apresenta reforços para o Barezão', 'Prefeitura de Manaus anuncia obras', 'Amazonas FC encerra pré-temporada', 'Nacional anuncia novo técnico para o Barezão'];
+  return `<rss><channel>${t.map((x, i) => `<item><title>${x}</title><link>https://exemplo.com/${uf}/${i}</link><pubDate>${new Date(Date.now() - (i + 1) * 3600e3).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`;
+}
 // Escudos: arquivo local de teste (MOCK_CREST), sem acessar a internet
 const crest = process.env.MOCK_CREST ? await readFile(process.env.MOCK_CREST) : null;
 globalThis.fetch = (u, o) => String(u).startsWith('https://v3.football') ? mf(u, o)
   : String(u).startsWith('https://media.api-sports.io') ? Promise.resolve(crest ? new Response(crest, { headers: { 'content-type': 'image/png' } }) : new Response('', { status: 404 }))
-  : realFetch(u, o);
+  : String(u) === 'https://ge.globo.com/rss/ge/pa/' ? Promise.resolve(new Response(sampleRss('PA')))
+  : String(u) === 'https://www.acritica.com/feed' ? Promise.resolve(new Response(sampleRss('AM')))
+  : Promise.resolve(new Response('', { status: 503 }));
 // Armazenamento em memória e IA FICTÍCIA (não chama a Anthropic)
 const kv = new Map();
 globalThis.__arenaStore = { get: async (k, o) => kv.has(k) ? (o?.type === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)), set: async (k, v) => kv.set(k, v), delete: async k => kv.delete(k) };

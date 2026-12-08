@@ -62,3 +62,8 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--o);outline-offse
 .linkbtn{background:none;border:0;padding:0;color:#c62828;font:600 14px Inter,sans-serif;text-decoration:underline;cursor:pointer}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 @media(max-width:600px){.covrow{grid-template-columns:minmax(0,1fr)}}
+.srcs li{grid-template-columns:auto minmax(0,1fr)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--mut)}
+.dot.ok{background:var(--g2)}.dot.bad{background:#c62828}
+.srcs .err{grid-column:1/-1;font-size:12px;color:#c62828;word-break:break-all}
+.list li.off b{opacity:.45;text-decoration:line-through}

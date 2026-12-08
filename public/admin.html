@@ -32,6 +32,7 @@
     <div class="tabs2" role="tablist">
       <button role="tab" id="tab-n" aria-selected="true" data-t="n">Notícias</button>
       <button role="tab" id="tab-c" aria-selected="false" data-t="c">Correções de dados</button>
+      <button role="tab" id="tab-g" aria-selected="false" data-t="g">Giro do Norte</button>
     </div>
 
     <section id="pn" class="cols">
@@ -108,6 +109,18 @@
       <div class="scroll"><table class="ct"><thead><tr><th>Escudo</th><th>Nome na fonte</th><th>Nome corrigido</th><th>Grupo</th></tr></thead><tbody id="ctb"></tbody></table></div>
       <div class="row"><span class="hint" id="cinfo"></span><button class="btn" id="csave">Salvar correções</button></div>
       <p class="msg" id="cmsg" role="status"></p>
+    </section>
+    <section id="pg" class="cols" hidden>
+      <div class="card">
+        <div class="row"><h2 class="hd">Fontes</h2><button class="btn ghost" id="grefresh" type="button">Atualizar agora</button></div>
+        <p class="hint" id="ginfo"></p>
+        <ul class="list srcs" id="gsrc"></ul>
+      </div>
+      <div class="card">
+        <h2 class="hd">Manchetes</h2>
+        <p class="hint">Oculte o que não for futebol do Norte. Some do site em até 5 minutos.</p>
+        <ul class="list" id="gitems"></ul>
+      </div>
     </section>
   </div>
 </main>

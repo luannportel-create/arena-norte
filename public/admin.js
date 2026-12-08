@@ -34,7 +34,8 @@ $('logout').addEventListener('click', () => { try { sessionStorage.removeItem('a
 document.querySelector('.tabs2').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('.tabs2 button').forEach(t => t.setAttribute('aria-selected', t === b));
-  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c';
+  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c'; $('pg').hidden = b.dataset.t !== 'g';
+  if (b.dataset.t === 'g' && !gLoaded) loadGiro();
 });
 
 // ---------- notícias ----------
@@ -227,6 +228,33 @@ async function loadCrestTeams(team) {
 }
 $('clg2').addEventListener('change', () => loadCrestTeams());
 $('cteam').addEventListener('change', refreshAuto);
+
+// ---------- giro do norte ----------
+let gLoaded = false;
+async function loadGiro(force) {
+  gLoaded = true;
+  $('ginfo').textContent = force ? 'Buscando nas fontes… (até 10 s)' : 'Carregando…';
+  try {
+    const d = await call('/api/admin/feed' + (force ? '?refresh=1' : ''));
+    const ok = d.sources.filter(s => s.ok).length;
+    $('ginfo').textContent = `${ok} de ${d.sources.length} fontes funcionando · ${d.items.length} manchetes · atualizado ${when(d.at)}`;
+    $('gsrc').innerHTML = d.sources.map(s => `<li><span class="dot ${s.ok ? 'ok' : s.ok === false ? 'bad' : ''}"></span>
+      <span><b>${esc(s.name)}</b> <span class="hint">${s.ok ? `${s.kept} de ${s.count} itens aproveitados` : s.ok === false ? 'sem feed' : 'ainda não testada'}</span></span>
+      ${s.ok === false && s.err ? `<span class="err">${esc(s.err)}</span>` : ''}</li>`).join('');
+    $('gitems').innerHTML = d.items.length ? d.items.map(i => `<li class="${i.hidden ? 'off' : ''}">
+      <b><a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.title)}</a></b>
+      <span class="st ${i.hidden ? 'dr' : 'pub'}">${i.hidden ? 'Oculta' : esc(i.uf || '—')}</span>
+      <span class="acts"><span class="hint">${esc(i.source)} · ${esc(when(i.ts))}</span><button data-h="${esc(i.id)}" data-v="${i.hidden ? '0' : '1'}">${i.hidden ? 'Mostrar' : 'Ocultar'}</button></span></li>`).join('')
+      : '<li class="empty2">Nenhuma manchete ainda.</li>';
+  } catch (e) { $('ginfo').textContent = ERR[e.code] || 'Erro ao carregar.'; }
+}
+$('grefresh').addEventListener('click', () => loadGiro(true));
+$('gitems').addEventListener('click', async e => {
+  const b = e.target.closest('[data-h]'); if (!b) return;
+  b.disabled = true;
+  try { await call('/api/admin/feed', { method: 'POST', body: JSON.stringify({ id: b.dataset.h, hidden: b.dataset.v === '1' }) }); loadGiro(); }
+  catch { b.disabled = false; }
+});
 
 // ---------- rascunho com IA ----------
 async function aiStatus() {

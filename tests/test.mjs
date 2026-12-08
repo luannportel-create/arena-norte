@@ -178,3 +178,36 @@ console.log('ok: todos os testes passaram');
   assert.ok(h.includes('<h2>Crescimento acelerado e falta de preparação</h2>') && h.includes('<h2>Próximos passos</h2>'));
   console.log('ok: intertítulos');
 }
+// Giro do Norte: leitura de feeds, filtro, descoberta, ocultar
+{
+  const { createFeeds, parseFeed, discoverFeed, classify } = await import('../src/feeds.mjs');
+  const rss = items => `<?xml version="1.0"?><rss><channel>${items.map(([t, l, d]) => `<item><title><![CDATA[${t}]]></title><link>${l}</link><pubDate>${d}</pubDate></item>`).join('')}</channel></rss>`;
+  const atom = `<feed><entry><title>Paysandu acerta com zagueiro &amp; lateral</title><link rel="alternate" href="https://b.com/1"/><updated>2026-12-08T10:00:00Z</updated></entry></feed>`;
+  assert.equal(parseFeed(atom)[0].title, 'Paysandu acerta com zagueiro & lateral');
+  assert.equal(discoverFeed('<link rel="alternate" type="application/rss+xml" href="/rss.xml">', 'https://x.com/a/'), 'https://x.com/rss.xml');
+  assert.equal(classify('Prefeitura anuncia obras', { scope: 'general', uf: 'PA' }), null);
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const d = new Date(now - 3600e3).toUTCString();
+  const sources = [
+    { id: 'a', name: 'Fonte A', site: 'https://a.com/', feed: 'https://a.com/feed', uf: 'PA', scope: 'general' },
+    { id: 'b', name: 'Fonte B', site: 'https://b.com/', feed: 'https://b.com/feed-quebrado', uf: 'AM', scope: 'regional' },
+    { id: 'c', name: 'Fonte C', site: 'https://c.com/', feed: 'https://c.com/feed', uf: 'AM', scope: 'general' },
+  ];
+  const f = async url => {
+    if (url === 'https://a.com/feed') return { ok: true, text: async () => rss([['Remo vence o Paysandu no Mangueirão', 'https://a.com/1', d], ['Trânsito em Belém tem mudanças', 'https://a.com/2', d], ['Remo vence o Paysandu no Mangueirão!', 'https://a.com/3', d]]) };
+    if (url === 'https://b.com/') return { ok: true, text: async () => '<head><link rel="alternate" type="application/atom+xml" href="https://b.com/atom"></head>' };
+    if (url === 'https://b.com/atom') return { ok: true, text: async () => atom };
+    return { ok: false, status: 404, text: async () => '' };
+  };
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  const fe = createFeeds({ store, fetchImpl: f, now: () => now, sources });
+  const r = await fe.list();
+  assert.deepEqual(r.items.map(i => i.title).sort(), ['Paysandu acerta com zagueiro & lateral', 'Remo vence o Paysandu no Mangueirão'], 'filtra e tira duplicada');
+  const ad = await fe.admin();
+  assert.equal(ad.sources.find(s => s.id === 'b').url, 'https://b.com/atom', 'feed descoberto pela página');
+  assert.equal(ad.sources.find(s => s.id === 'c').ok, false);
+  await fe.setHidden(r.items[0].id, true);
+  assert.equal((await fe.list()).items.length, 1, 'ocultada some do site');
+  console.log('ok: giro do norte');
+}

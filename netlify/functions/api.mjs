@@ -5,8 +5,9 @@ import { createCore, ApiError, todayIn } from '../../src/core.mjs';
 import { createNews, articleHtml } from '../../src/news.mjs';
 import { jobKey, validId } from '../../src/draft.mjs';
 import { createImages } from '../../src/images.mjs';
+import { createFeeds } from '../../src/feeds.mjs';
 
-let core, news, images, store;
+let core, news, images, feeds, store;
 const LIVE_TTL = Number(process.env.LIVE_TTL || 120); // segundos de cache dos jogos de hoje
 
 function reply(body, status, ttl) {
@@ -34,6 +35,7 @@ async function init() {
   core = createCore({ key: process.env.API_FOOTBALL_KEY, store });
   news = createNews({ store });
   images = createImages({ store });
+  feeds = createFeeds({ store, userAgent: process.env.FEED_UA || undefined });
 }
 
 export default async (req) => {
@@ -75,6 +77,9 @@ export default async (req) => {
     if (route === 'news') {
       return reply({ news: (await news.published(20)).map(({ body, ...n }) => n) }, 200, 60);
     }
+    if (route === 'feed') {
+      return reply(await feeds.list({ uf: url.searchParams.get('uf') || '' }), 200, 300);
+    }
     if (route === 'check') {
       return reply(await core.check(url.searchParams.get('league') || ''), 200, 3600);
     }
@@ -115,6 +120,8 @@ export default async (req) => {
         const job = store ? await store.get(jobKey(id), { type: 'json' }) : null;
         return reply(job || { status: 'pending' }, 200);
       }
+      if (a === 'feed' && req.method === 'GET') return reply(await feeds.admin({ force: url.searchParams.has('refresh') }), 200);
+      if (a === 'feed' && req.method === 'POST') { const b = await req.json(); await feeds.setHidden(b.id, !!b.hidden); return reply({ ok: true }, 200); }
       if (a === 'teams') return reply(await core.leagueTeams(url.searchParams.get('league')), 200);
       if (a === 'fixes' && req.method === 'GET') return reply(await core.loadFixes(), 200);
       if (a === 'fixes' && req.method === 'POST') return reply(await core.saveFixes(await req.json()), 200);
