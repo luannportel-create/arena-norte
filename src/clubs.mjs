@@ -4,8 +4,8 @@ import { norm } from './core.mjs';
 import { slugify, pageHtml, esc } from './news.mjs';
 import { decodePng, mainColor } from './png.mjs';
 
-// Estados com página de clube (fase 1). Para incluir outro estado, acrescente a sigla aqui.
-export const CLUB_UFS = ['AM', 'PA'];
+// Os sete estados do Norte, nesta ordem na página Clubes
+export const CLUB_UFS = ['AM', 'PA', 'RR', 'AC', 'AP', 'RO', 'TO'];
 export const UF_NAME = { AM: 'Amazonas', PA: 'Pará', RR: 'Roraima', AC: 'Acre', AP: 'Amapá', RO: 'Rondônia', TO: 'Tocantins' };
 
 // Apelidos padrão (o editor pode trocar no painel).
@@ -73,10 +73,18 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     const out = [];
     let complete = true;
     for (const c of comps.filter(x => x.kind === 'state' && ufs.includes(x.uf))) {
-      try {
-        const { teams } = await core.leagueTeams(c.id);
-        for (const t of teams) if (!out.some(x => x.t.id === t.id)) out.push({ t, c });
-      } catch (e) { complete = false; }
+      // lista de times guardada por 12 h: a lista de clubes não gasta consulta da API a cada visita
+      const k = `clubteams:${c.id}`;
+      let hit = null;
+      if (store) try { hit = await store.get(k, { type: 'json' }); } catch {}
+      let teams = hit && hit.exp > now() ? hit.teams : null;
+      if (!teams) {
+        try {
+          teams = (await core.leagueTeams(c.id)).teams.map(({ id, apiName, name, logo }) => ({ id, apiName, name, logo }));
+          if (store) try { await store.setJSON(k, { exp: now() + 12 * 3600e3, teams }); } catch {}
+        } catch (e) { complete = false; teams = hit?.teams || []; }
+      }
+      for (const t of teams) if (!out.some(x => x.t.id === t.id)) out.push({ t, c });
     }
     // endereço fixo por clube: definido na primeira vez e guardado (link não muda se o nome for corrigido)
     const used = new Set(Object.values(reg).map(r => r.slug));
@@ -95,7 +103,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
         league: c.id, leagueName: c.name, leagueLogo: c.logo || '', hidden: !!r.hidden, color: r.color || '',
         strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak),
       };
-    }).sort((a, b) => a.uf.localeCompare(b.uf) || a.name.localeCompare(b.name, 'pt-BR'));
+    }).sort((a, b) => CLUB_UFS.indexOf(a.uf) - CLUB_UFS.indexOf(b.uf) || a.name.localeCompare(b.name, 'pt-BR'));
     if (changed && store) try { await store.setJSON('clubs', reg); } catch {}
     mem = { clubs, reg }; memAt = now(); memTtl = complete ? 60e3 : 30e3;
     return clubs;
@@ -235,15 +243,18 @@ ${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading=
 }
 
 export function clubsIndexHtml(clubs, origin) {
-  const by = new Map();
-  for (const c of clubs) (by.get(c.uf) || by.set(c.uf, []).get(c.uf)).push(c);
+  // Todos os sete estados aparecem, mesmo sem clube carregado ainda
   const body = `<main class="w club">
 <h1 class="hd">Clubes</h1>
 <p class="lead">Escolha o clube para ver notícias, próximos jogos e a posição na tabela.</p>
-${clubs.length ? [...by].map(([uf, list]) => `<section class="cb"><h2 class="hd">${esc(UF_NAME[uf] || uf)}</h2>
-<ul class="crests">${list.map(c => `<li><a href="/clube/${encodeURIComponent(c.slug)}">${crest(c.logo, 48)}<span>${esc(c.name)}</span></a></li>`).join('')}</ul></section>`).join('')
-    : '<p class="hint">A lista de clubes está sendo carregada. Tente de novo em alguns minutos.</p>'}
+<nav class="ufnav" aria-label="Estados">${CLUB_UFS.map(uf => `<a href="#uf-${uf.toLowerCase()}">${esc(UF_NAME[uf])}</a>`).join('')}</nav>
+${CLUB_UFS.map(uf => {
+    const list = clubs.filter(c => c.uf === uf);
+    return `<section class="cb" id="uf-${uf.toLowerCase()}"><h2 class="hd">${esc(UF_NAME[uf])}</h2>
+${list.length ? `<ul class="crests">${list.map(c => `<li><a href="/clube/${encodeURIComponent(c.slug)}">${crest(c.logo, 48)}<span>${esc(c.name)}</span></a></li>`).join('')}</ul>`
+      : `<p class="hint">Os clubes ${uf === 'RR' || uf === 'RO' ? 'de' : 'do'} ${esc(UF_NAME[uf])} entram aqui assim que os jogos do estadual forem divulgados.</p>`}</section>`;
+  }).join('')}
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>`;
-  return pageHtml({ title: 'Clubes do Norte | Arena Norte', desc: 'Notícias, jogos e tabela dos clubes do Amazonas e do Pará.', url: `${origin}/clubes`, image: `${origin}/og.jpg`, body });
+  return pageHtml({ title: 'Clubes do Norte | Arena Norte', desc: 'Notícias, jogos e tabela dos clubes dos sete estados do Norte: Amazonas, Pará, Roraima, Acre, Amapá, Rondônia e Tocantins.', url: `${origin}/clubes`, image: `${origin}/og.jpg`, body });
 }

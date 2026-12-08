@@ -198,3 +198,7 @@ nav.cats .cl img{width:16px;height:16px;object-fit:contain}
 .club.themed h1,.club.themed .cb h2,.club.themed .gt2,.club.themed .alist b,.club.themed .crumb a,.club.themed .cpos .big,.club.themed .more,.club.themed .back{color:var(--cc)}
 .club.themed .chead{border-bottom:4px solid var(--club-raw);padding-bottom:16px}
 .club.themed .cside .cb{border-top:4px solid var(--club-raw)}
+.ufnav{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 20px}
+.ufnav a{border:1px solid var(--line);border-radius:18px;padding:6px 14px;font-weight:600;font-size:14px}
+.ufnav a:hover{border-color:var(--g2);color:var(--g2)}
+.club .cb[id]{scroll-margin-top:80px}
