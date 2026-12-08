@@ -15,6 +15,10 @@ export const NATIONAL = [
   ['Serie D', false], ['Copa Do Brasil', false],
 ];
 
+// Logos próprios (troféu do logo oficial), no lugar do logo da API. Arquivos em public/logos.
+export const LOCAL_LOGO = { AM: '/logos/barezao.png', PA: '/logos/parazao.png' };
+const withLogo = c => (c.kind === 'state' && LOCAL_LOGO[c.uf] ? { ...c, logo: LOCAL_LOGO[c.uf] } : c);
+
 export const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 export const todayIn = (tz = TZ, d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
 const isErr = e => e && (Array.isArray(e) ? e.length > 0 : Object.keys(e).length > 0);
@@ -136,11 +140,11 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
   // Competições + clubes do Norte: calculado no máximo uma vez por dia
   async function context() {
     const hit = await sget('ctx');
-    if (hit) return { comps: hit.comps, north: new Set(hit.north) };
+    if (hit) return { comps: hit.comps.map(withLogo), north: new Set(hit.north) };
     const comps = await competitions();
     const { ids, complete } = await northTeams(comps);
     await sset('ctx', { comps, north: [...ids] }, (complete ? 24 : 1) * 3600e3);
-    return { comps, north: ids };
+    return { comps: comps.map(withLogo), north: ids };
   }
 
   // Correções do editor (nomes de times e grupos), guardadas no armazenamento persistente
