@@ -226,3 +226,5 @@ a.spon:hover{border-color:var(--g2);color:var(--g2)}
 /* Rodapé sempre no fim da tela, mesmo em páginas curtas */
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 body>footer{margin-top:auto}
+/* Faixa de grafismo marajoara (desenho próprio) no topo e no rodapé */
+header::after,footer::before{content:"";display:block;height:20px;background:#fbf3e6 url(/marajoara.svg) repeat-x center/auto 15px}
