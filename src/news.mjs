@@ -24,11 +24,14 @@ export function createNews({ store, now = () => Date.now() }) {
 
   const pub = n => ({ id: n.id, slug: n.slug, title: n.title, summary: n.summary, body: n.body, tag: n.tag,
     sourceName: n.sourceName, sourceUrl: n.sourceUrl, publishedAt: n.publishedAt, updatedAt: n.updatedAt,
-    image: n.image || '', imageCredit: n.imageCredit || '', imageAuto: !!n.imageAuto, coverLeague: n.coverLeague || null, coverTeam: n.coverTeam || null });
+    image: n.image || '', imageCredit: n.imageCredit || '', imageAuto: !!n.imageAuto, coverLeague: n.coverLeague || null, coverTeam: n.coverTeam || null, clubs: n.clubs || [] });
 
   async function published(limit = 30) {
     return (await all()).filter(n => n.status === 'published')
       .sort((a, b) => b.publishedAt - a.publishedAt).slice(0, limit).map(pub);
+  }
+  async function byClub(id, limit = 20) {
+    return (await published(5000)).filter(n => n.clubs.includes(Number(id))).slice(0, limit);
   }
   async function bySlug(slug) {
     const n = (await all()).find(x => x.slug === slug && x.status === 'published');
@@ -66,6 +69,7 @@ export function createNews({ store, now = () => Date.now() }) {
       tag: clean(input.tag, 40), sourceName: clean(input.sourceName, 80), sourceUrl: url,
       image, imageAuto, imageCredit: imageAuto ? '' : imageCredit,
       coverLeague: Number(input.coverLeague) || null, coverTeam: Number(input.coverTeam) || null,
+      clubs: [...new Set((Array.isArray(input.clubs) ? input.clubs : []).map(Number).filter(x => Number.isInteger(x) && x > 0))].slice(0, 8),
     });
     if (status === 'published' && !n.publishedAt) n.publishedAt = t;
     if (status === 'draft') n.publishedAt = null;
@@ -80,7 +84,7 @@ export function createNews({ store, now = () => Date.now() }) {
     return n?.image || '';
   }
 
-  return { all, published, bySlug, upsert, remove };
+  return { all, published, byClub, bySlug, upsert, remove };
 }
 
 // Página da notícia renderizada no servidor: o Google lê e o WhatsApp mostra a prévia
@@ -89,7 +93,8 @@ const when = ms => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus'
 
 export const isSubhead = t => t.length <= 70 && !t.includes('\n') && !/[.!?:;,…"”)]$/.test(t) && t.split(/\s+/).length <= 10;
 
-export function articleHtml(n, origin) {
+// clubs: [{ slug, name, logo }] dos clubes marcados na matéria (links para a página do clube)
+export function articleHtml(n, origin, clubs = []) {
   const url = `${origin}/noticia/${encodeURIComponent(n.slug)}`;
   const paras = n.body.split(/\n\s*\n/).map(p => {
     const t = p.trim();
@@ -131,6 +136,7 @@ ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}
 ${photo}
 <div class="body">${paras}</div>
 ${src}
+${clubs.length ? `<p class="chips">${clubs.map(c => `<a href="/clube/${esc(c.slug)}">${c.logo ? `<img src="${esc(c.logo)}" alt="" width="20" height="20" loading="lazy">` : ''}${esc(c.name)}</a>`).join('')}</p>` : ''}
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>
 <footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
@@ -170,3 +176,28 @@ ${nav}
 <footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
 </body></html>`;
 }
+
+// Esqueleto comum das páginas geradas no servidor (clubes)
+export function pageHtml({ title, desc, url, image, body, ld }) {
+  return `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Arena Norte">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">
+${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head><body>
+<header><div class="w top"><a class="logo hd" href="/" aria-label="Arena Norte, início">
+<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#fff"/><path d="M3 18c5-3 9 3 14 0s8-4 10-2" stroke="#064e43" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="15" cy="10" r="4" fill="#ff6a13"/></svg>
+Arena <b>Norte</b></a></div></header>
+${body}
+<footer><div class="w"><p class="src">Arena Norte · futebol da Região Norte · <a href="/clubes">Clubes</a> · <a href="/sobre">Sobre</a> · <a href="/contato">Contato</a> · <a href="/privacidade">Privacidade</a></p></div></footer>
+</body></html>`;
+}
+export { esc };

@@ -230,3 +230,41 @@ console.log('ok: todos os testes passaram');
   assert.ok(listHtml(items, 'https://x', 3).includes('Notícia 44') && listHtml(items, 'https://x', 99).includes('Página 3 de 3'));
   console.log('ok: página de notícias');
 }
+{
+  const { createClubs, mentions, defaultAliases, clubHtml, clubsIndexHtml } = await import('../src/clubs.mjs');
+  const { createNews, articleHtml } = await import('../src/news.mjs');
+  // apelidos e manchetes
+  const remo = { uf: 'PA', ...defaultAliases('Remo') }, nac = { uf: 'AM', ...defaultAliases('Nacional') }, ama = { uf: 'AM', ...defaultAliases('Amazonas') };
+  assert.ok(mentions(remo, { title: 'Remo anuncia volante', uf: 'PA' }));
+  assert.ok(!mentions(remo, { title: 'Remo olímpico: atleta vence em SP', uf: 'SP' }), 'apelido fraco só no mesmo estado');
+  assert.ok(mentions(remo, { title: 'Leão Azul encara o Amazonas', uf: 'AM' }), 'apelido forte vale em qualquer estado');
+  assert.ok(!mentions(remo, { title: 'Remontada do Paysandu', uf: 'PA' }), 'palavra inteira');
+  assert.ok(mentions(nac, { title: 'Naça confirma técnico', uf: 'AM' }));
+  assert.ok(!mentions(ama, { title: 'Chuva no Amazonas adia jogo', uf: 'AM' }), 'nome do estado não conta como clube');
+  assert.ok(mentions(ama, { title: 'Amazonas FC estreia na Série B', uf: 'AM' }));
+  // lista, endereço fixo, edição e página
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  const core = createCore({ key: 'x', fetchImpl: mockFetch(todayIn()), store });
+  const news = createNews({ store });
+  const feeds = { list: async () => ({ items: [] }) };
+  const clubs = createClubs({ store, core, news, feeds });
+  const list = await clubs.list();
+  assert.ok(list.length > 0 && list.every(c => ['AM', 'PA'].includes(c.uf) && c.slug));
+  assert.equal(new Set(list.map(c => c.slug)).size, list.length, 'endereços únicos');
+  const c0 = list[0];
+  const saved = await clubs.save({ id: c0.id, hidden: false, strong: 'Time Teste, Clube Teste', weak: '' });
+  assert.deepEqual(saved.strong, ['Time Teste', 'Clube Teste']);
+  assert.equal(saved.slug, c0.slug, 'endereço não muda');
+  const { item } = await news.upsert({ title: 'Matéria marcada com clube', body: 'x'.repeat(50), status: 'published', clubs: [c0.id, 'abc'] });
+  assert.deepEqual(item.clubs, [c0.id]);
+  const d = await clubs.page(c0.slug);
+  assert.equal(d.news.length, 1);
+  const html = clubHtml(d, 'https://x');
+  assert.ok(html.includes(c0.name) && html.includes('Matéria marcada com clube') && html.includes('SportsTeam'));
+  assert.ok(clubsIndexHtml(await clubs.visible(), 'https://x').includes(`/clube/${c0.slug}`));
+  assert.ok(articleHtml((await news.published())[0], 'https://x', await clubs.byIds([c0.id])).includes(`/clube/${c0.slug}`));
+  await clubs.save({ id: c0.id, hidden: true, reset: true });
+  assert.equal(await clubs.page(c0.slug), null, 'clube oculto some do site');
+  console.log('ok: páginas de clube');
+}

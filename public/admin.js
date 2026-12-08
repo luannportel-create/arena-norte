@@ -20,7 +20,7 @@ async function enter() {
     await call('/api/admin/login', { method: 'POST' });
     try { sessionStorage.setItem('an_pw', pw); } catch {}
     $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false;
-    loadList(); loadComps(); aiStatus(); fill(null);
+    loadList(); loadComps(); aiStatus(); loadClubs(); fill(null);
   } catch (e) {
     pw = '';
     try { sessionStorage.removeItem('an_pw'); } catch {}
@@ -34,7 +34,8 @@ $('logout').addEventListener('click', () => { try { sessionStorage.removeItem('a
 document.querySelector('.tabs2').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('.tabs2 button').forEach(t => t.setAttribute('aria-selected', t === b));
-  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c'; $('pg').hidden = b.dataset.t !== 'g';
+  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c'; $('pg').hidden = b.dataset.t !== 'g'; $('pk').hidden = b.dataset.t !== 'k';
+  if (b.dataset.t === 'k') loadClubs();
   if (b.dataset.t === 'g' && !gLoaded) loadGiro();
 });
 
@@ -60,6 +61,7 @@ function fill(n) {
   $('ncred').value = n?.imageCredit || ''; $('cfile').value = '';
   setCrest(n?.coverLeague, n?.coverTeam);
   showCover();
+  clubTouched = !!n; setClubs(n?.clubs || []);
 }
 $('new').addEventListener('click', () => { fill(null); $('ntitle').focus(); });
 $('nlist').addEventListener('click', async e => {
@@ -90,7 +92,7 @@ $('nform').addEventListener('submit', async e => {
     const { item } = await call('/api/admin/news', { method: 'POST', body: JSON.stringify({
       id: $('nid').value || undefined, title: $('ntitle').value, tag: $('ntag').value, sourceName: $('nsrc').value,
       sourceUrl: $('nurl').value, summary: $('nsum').value, body: $('nbody').value, status,
-      image, imageAuto: cov.auto, imageCredit: $('ncred').value, coverLeague: $('clg2').value, coverTeam: $('cteam').value }) });
+      image, imageAuto: cov.auto, imageCredit: $('ncred').value, coverLeague: $('clg2').value, coverTeam: $('cteam').value, clubs: getClubs() }) });
     cov = { photo: null, image: item.image, auto: item.imageAuto || !item.image };
     $('nid').value = item.id; $('ftitle').textContent = 'Editar notícia'; showCover();
     msg($('nmsg'), status === 'published' ? 'Publicada. Aparece na página inicial em até 1 minuto.' : 'Rascunho salvo.', 'ok');
@@ -339,6 +341,50 @@ $('csave').addEventListener('click', async () => {
     msg($('cmsg'), 'Correções salvas. A tabela pública atualiza em até 5 minutos.', 'ok');
   } catch (e) { msg($('cmsg'), ERR[e.code] || 'Não foi possível salvar.', 'err'); }
   finally { $('csave').disabled = false; }
+});
+
+// ---------- clubes ----------
+let clubs = [], clubTouched = false;
+const words = s => ' ' + String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+// mesma regra do Giro: apelido forte vale sempre; apelido do estado também vale na matéria (o editor confere)
+const suggest = title => { const t = words(title); return clubs.filter(c => !c.hidden && [...c.strong, ...c.weak].some(a => words(a).trim() && t.includes(words(a)))).map(c => c.id); };
+const getClubs = () => [...document.querySelectorAll('#nclubs input:checked')].map(i => Number(i.value));
+function setClubs(ids) { document.querySelectorAll('#nclubs input').forEach(i => { i.checked = ids.includes(Number(i.value)); }); }
+async function loadClubs() {
+  try { clubs = (await call('/api/admin/clubs')).clubs; }
+  catch (e) {
+    $('nclubs').innerHTML = `<p class="hint">${esc(ERR[e.code] || 'Clubes indisponíveis agora.')}</p>`;
+    $('ktb').innerHTML = `<tr><td colspan="6" class="empty2">${esc(ERR[e.code] || 'Erro ao carregar clubes.')}</td></tr>`; return;
+  }
+  const keep = getClubs();
+  const by = {}; for (const c of clubs.filter(x => !x.hidden)) (by[c.uf] ||= []).push(c);
+  $('nclubs').innerHTML = Object.keys(by).length ? Object.entries(by).map(([uf, list]) => `<div><b class="hint">${esc(uf)}</b>${list.map(c =>
+    `<label><input type="checkbox" value="${esc(c.id)}">${c.logo ? `<img src="${esc(c.logo)}" alt="" width="18" height="18" loading="lazy">` : ''}${esc(c.name)}</label>`).join('')}</div>`).join('')
+    : '<p class="hint">Nenhum clube encontrado ainda.</p>';
+  const cur = items.find(n => n.id === $('nid').value);
+  setClubs(cur ? cur.clubs || [] : keep);
+  $('kinfo').textContent = `${clubs.length} clubes · ${clubs.filter(c => c.hidden).length} ocultos`;
+  $('ktb').innerHTML = clubs.length ? clubs.map(c => `<tr data-k="${esc(c.id)}">
+      <td>${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}</td>
+      <td><b>${esc(c.name)}</b><br><span class="hint">${esc(c.uf)} · <a href="/clube/${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">/clube/${esc(c.slug)}</a></span></td>
+      <td><input type="checkbox" class="kshow" ${c.hidden ? '' : 'checked'} aria-label="Mostrar ${esc(c.name)}"></td>
+      <td><input class="kst" value="${esc(c.strong.join(', '))}" maxlength="300" aria-label="Apelidos fortes de ${esc(c.name)}"></td>
+      <td><input class="kwk" value="${esc(c.weak.join(', '))}" maxlength="300" aria-label="Apelidos do estado de ${esc(c.name)}"></td>
+      <td><button class="btn ghost ksave" type="button">Salvar</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty2">Nenhum clube encontrado na temporada.</td></tr>';
+}
+$('nclubs').addEventListener('change', () => { clubTouched = true; });
+$('ntitle').addEventListener('input', () => { if (!clubTouched && clubs.length) setClubs(suggest($('ntitle').value)); });
+$('ktb').addEventListener('click', async e => {
+  const b = e.target.closest('.ksave'); if (!b) return;
+  const tr = b.closest('tr'), st = tr.querySelector('.kst').value.trim(), wk = tr.querySelector('.kwk').value.trim();
+  b.disabled = true;
+  try {
+    const { club } = await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ id: Number(tr.dataset.k), hidden: !tr.querySelector('.kshow').checked, strong: st, weak: wk, reset: !st && !wk }) });
+    msg($('kmsg'), `${club.name}: salvo. O site atualiza em até 10 minutos.`, 'ok');
+    loadClubs();
+  } catch (err) { msg($('kmsg'), ERR[err.code] || 'Não foi possível salvar.', 'err'); }
+  finally { b.disabled = false; }
 });
 
 if (pw) enter();

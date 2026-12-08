@@ -6,8 +6,9 @@ import { createNews, articleHtml, listHtml } from '../../src/news.mjs';
 import { jobKey, validId } from '../../src/draft.mjs';
 import { createImages } from '../../src/images.mjs';
 import { createFeeds } from '../../src/feeds.mjs';
+import { createClubs, clubHtml, clubsIndexHtml } from '../../src/clubs.mjs';
 
-let core, news, images, feeds, store;
+let core, news, images, feeds, clubs, store;
 const LIVE_TTL = Number(process.env.LIVE_TTL || 120); // segundos de cache dos jogos de hoje
 
 function reply(body, status, ttl) {
@@ -36,7 +37,12 @@ async function init() {
   news = createNews({ store });
   images = createImages({ store });
   feeds = createFeeds({ store, userAgent: process.env.FEED_UA || undefined });
+  clubs = createClubs({ store, core, news, feeds });
 }
+
+const HTML_HEAD = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
+  'netlify-cdn-cache-control': 'public, durable, s-maxage=300, stale-while-revalidate=1800' };
+const softError = (msg, status) => new Response(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arena Norte</title><p>${msg} <a href="/">Voltar</a></p>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
 export default async (req) => {
   await init();
@@ -48,10 +54,22 @@ export default async (req) => {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
   }
+  // Páginas de clube
+  if (url.pathname === '/clubes' || url.pathname === '/clubes/') {
+    try { return new Response(clubsIndexHtml(await clubs.visible(), url.origin), { headers: HTML_HEAD }); }
+    catch { return softError('Lista de clubes indisponível no momento. Tente em alguns minutos.', 503); }
+  }
+  if (url.pathname.startsWith('/clube/')) {
+    let d;
+    try { d = await clubs.page(decodeURIComponent(url.pathname.slice(7)).replace(/\/$/, '')); }
+    catch { return softError('Página do clube indisponível no momento. Tente em alguns minutos.', 503); }
+    if (!d) return softError('Clube não encontrado.', 404);
+    return new Response(clubHtml(d, url.origin), { headers: HTML_HEAD });
+  }
   if (url.pathname.startsWith('/noticia/')) {
     const n = await news.bySlug(decodeURIComponent(url.pathname.slice(9)));
     if (!n) return new Response('<!DOCTYPE html><meta charset="utf-8"><title>Notícia não encontrada</title><p>Notícia não encontrada. <a href="/">Voltar</a></p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
-    return new Response(articleHtml(n, url.origin), { headers: {
+    return new Response(articleHtml(n, url.origin, await clubs.byIds(n.clubs)), { headers: {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
   }
@@ -64,9 +82,10 @@ export default async (req) => {
   }
   if (url.pathname === '/sitemap.xml') {
     const iso = ms => new Date(ms).toISOString();
-    const pages = ['/', '/noticias', '/sobre', '/contato', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
+    const pages = ['/', '/noticias', '/clubes', '/sobre', '/contato', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
     const arts = (await news.published(1000)).map(n => `<url><loc>${url.origin}/noticia/${encodeURIComponent(n.slug)}</loc><lastmod>${iso(n.updatedAt || n.publishedAt)}</lastmod></url>`);
-    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...arts].join('\n')}\n</urlset>`,
+    const cl = (await clubs.visible().catch(() => [])).map(c => `<url><loc>${url.origin}/clube/${encodeURIComponent(c.slug)}</loc></url>`);
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...cl, ...arts].join('\n')}\n</urlset>`,
       { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600', 'netlify-cdn-cache-control': 'public, durable, s-maxage=600' } });
   }
 
@@ -141,6 +160,11 @@ export default async (req) => {
       }
       if (a === 'feed' && req.method === 'GET') return reply(await feeds.admin({ force: url.searchParams.has('refresh') }), 200);
       if (a === 'feed' && req.method === 'POST') { const b = await req.json(); await feeds.setHidden(b.id, !!b.hidden); return reply({ ok: true }, 200); }
+      if (a === 'clubs' && req.method === 'GET') return reply({ clubs: await clubs.list({ fresh: true }) }, 200);
+      if (a === 'clubs' && req.method === 'POST') {
+        try { return reply({ club: await clubs.save(await req.json()) }, 200); }
+        catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid' }, 400); throw e; }
+      }
       if (a === 'teams') return reply(await core.leagueTeams(url.searchParams.get('league')), 200);
       if (a === 'fixes' && req.method === 'GET') return reply(await core.loadFixes(), 200);
       if (a === 'fixes' && req.method === 'POST') return reply(await core.saveFixes(await req.json()), 200);
@@ -157,4 +181,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/img/*', '/robots.txt', '/sitemap.xml'] };
+export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/clubes', '/clube/*', '/img/*', '/robots.txt', '/sitemap.xml'] };

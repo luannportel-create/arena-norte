@@ -190,7 +190,7 @@ async function loadComps() {
     const d = await get('/api/competitions');
     st.comps = d.competitions.filter(c => c.standings);
     $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
-    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${esc(ptName(c.name))}</a>`).join('');
+    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' + st.comps.map(c => `<a data-l="${esc(c.id)}">${esc(ptName(c.name))}</a>`).join('') + '<a href="/clubes">Clubes</a>';
     st.league = st.comps[0]?.id ?? null;
   } catch (e) {
     $('stand').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;

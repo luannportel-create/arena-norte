@@ -146,3 +146,43 @@ mark.todo{background:#ffe08a;color:#5a4300;padding:0 4px;border-radius:4px}
 .pager a{font-weight:600;color:var(--g2);text-decoration:none}
 @media(max-width:600px){.alist a{grid-template-columns:110px minmax(0,1fr);gap:12px}.alist b{font-size:17px}.alist .sum{display:none}}
 .art.list h1,.art.page h1{color:var(--ink)}
+/* páginas de clube */
+.club{padding-block:24px 48px}
+.club h1{font-size:clamp(30px,4.6vw,44px);margin:0}
+.club .lead{font-size:18px;color:var(--mut);margin:6px 0 8px}
+.crumb{font-size:14px;color:var(--mut);margin:0 0 12px}.crumb a{color:var(--g2);font-weight:600}
+.chead{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.chead img{width:72px;height:72px;object-fit:contain}
+.chead .meta{margin:4px 0 0;font-size:15px}
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:32px;align-items:start}
+.cside{display:grid;gap:16px}
+.cb{margin-bottom:24px}
+.cb h2{font-size:24px;margin:0 0 8px}
+.cside .cb{border:1px solid var(--line);border-radius:12px;padding:16px;margin:0}
+.cb h3{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:14px 0 6px}
+.cb .hint{font-size:13px;color:var(--mut);margin:0 0 8px}
+.cg{list-style:none;margin:0;padding:0}
+.cg li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.cg li:first-child{border-top:0}
+.cg .res{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:12px;color:#fff}
+.cg .res.v{background:#15803d}.cg .res.e{background:#6b7280}.cg .res.d{background:#c62828}
+.cg .when{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.cg .ln{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.cg .tm{display:flex;align-items:center;gap:6px;font-weight:600;min-width:0}
+.cg .tm.h{justify-content:flex-end;text-align:right}
+.cg .sc{font-weight:800;white-space:nowrap;min-width:44px;text-align:center}
+.cg img{width:20px;height:20px;object-fit:contain;flex:none}
+.cpos{display:flex;align-items:baseline;gap:8px;margin:4px 0 8px}.cpos .big{font-size:40px;font-weight:800;color:var(--g2);line-height:1}
+.cmini{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;text-align:center}
+.cmini th{font-size:12px;color:var(--mut);font-weight:600;padding:4px}.cmini td{padding:6px 4px;border-top:1px solid var(--line)}
+.glist.one{columns:1}
+.crests{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.crests a{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:1px solid var(--line);border-radius:12px;text-align:center;font-weight:600;font-size:14px;line-height:1.25}
+.crests a:hover{border-color:var(--g2)}
+.crests img{width:48px;height:48px;object-fit:contain}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.art .chips a,.chips a{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-weight:600;font-size:14px}
+.chips a:hover{border-color:var(--g2)}
+.chips img{width:20px;height:20px;object-fit:contain}
+@media(max-width:900px){.cgrid{grid-template-columns:minmax(0,1fr)}.cside{order:-1}}
+.club .back{font-weight:600;text-decoration:none;color:var(--g2)}

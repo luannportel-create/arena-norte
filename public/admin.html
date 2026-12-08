@@ -7,7 +7,7 @@
 <title>Painel do editor | Arena Norte</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/admin.css">
 </head>
@@ -34,6 +34,7 @@
       <button role="tab" id="tab-n" aria-selected="true" data-t="n">Notícias</button>
       <button role="tab" id="tab-c" aria-selected="false" data-t="c">Correções de dados</button>
       <button role="tab" id="tab-g" aria-selected="false" data-t="g">Giro do Norte</button>
+      <button role="tab" id="tab-k" aria-selected="false" data-t="k">Clubes</button>
     </div>
 
     <section id="pn" class="cols">
@@ -87,6 +88,10 @@
           </div>
           <p class="hint">Use só fotos suas, de divulgação oficial do clube ou com autorização. Nunca copie foto de outro portal.</p>
         </fieldset>
+        <fieldset class="cov">
+          <legend>Clubes da matéria <span class="hint">(a matéria aparece na página de cada clube marcado; o título já sugere)</span></legend>
+          <div class="clubpick" id="nclubs"><p class="hint">Carregando clubes…</p></div>
+        </fieldset>
         <label for="nsum">Resumo <span class="hint">(aparece na prévia do WhatsApp e no Google)</span></label>
         <textarea id="nsum" rows="2" maxlength="300"></textarea>
         <label for="nbody">Texto <span class="hint">(separe os parágrafos com uma linha em branco; intertítulo = linha curta sozinha, sem ponto final, ou começando com ##)</span></label>
@@ -122,6 +127,15 @@
         <p class="hint">Oculte o que não for futebol do Norte. Some do site em até 5 minutos.</p>
         <ul class="list" id="gitems"></ul>
       </div>
+    </section>
+    <section id="pk" class="card" hidden>
+      <div class="row"><h2 class="hd">Clubes</h2><a class="btn ghost" href="/clubes" target="_blank" rel="noopener">Ver página Clubes</a></div>
+      <p class="hint">A lista vem dos estaduais (times com jogo na temporada). Desmarque "Mostrar" para tirar um clube do site.
+      Apelidos servem para achar o clube nas manchetes do Giro, separados por vírgula. <b>Fortes</b>: basta aparecer na manchete (ex.: Paysandu, Papão).
+      <b>Do estado</b>: só valem em manchete do mesmo estado, para nomes que também são palavra comum (ex.: Remo, Nacional). Deixe os dois em branco e salve para voltar ao padrão.</p>
+      <p class="hint" id="kinfo"></p>
+      <div class="scroll"><table class="ct kt"><thead><tr><th>Escudo</th><th>Clube</th><th>Mostrar</th><th>Apelidos fortes</th><th>Apelidos do estado</th><th></th></tr></thead><tbody id="ktb"></tbody></table></div>
+      <p class="msg" id="kmsg" role="status"></p>
     </section>
   </div>
 </main>

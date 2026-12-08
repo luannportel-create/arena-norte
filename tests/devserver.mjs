@@ -31,7 +31,7 @@ const { default: handler } = await import('../netlify/functions/api.mjs');
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml', ico: 'image/x-icon' };
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia') || url.pathname.startsWith('/img/') || url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') {
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia') || url.pathname.startsWith('/clube') || url.pathname.startsWith('/img/') || url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);
     const r = await handler(new Request(url, { method: req.method, headers: req.headers, body }));

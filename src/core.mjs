@@ -317,6 +317,18 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     return { comp: c, season: games.length ? yr : c.season, teams: [...seen.values()].sort((a, b) => a.apiName.localeCompare(b.apiName)), groups: fixes.groups[c.id]?.[yr] || {} };
   }
 
+  // Jogos da temporada de uma competição, com nomes corrigidos (páginas de clube)
+  async function leagueGames(leagueId) {
+    await loadFixes();
+    const { comps, north } = await context();
+    const c = comps.find(x => x.id === Number(leagueId));
+    if (!c) throw new ApiError('unknown_league');
+    const max = await loadMax();
+    const yr = max && c.season > max ? max : c.season;
+    const games = (await leagueFixtures(c, yr)).map(g => ({ ...g, home: team(g.home, north), away: team(g.away, north) }));
+    return { comp: c, season: yr, fallback: yr !== c.season, games };
+  }
+
   // Diagnóstico: todos os jogos de uma competição na temporada, para conferir a cobertura
   async function check(leagueId) {
     const { comps } = await context();
@@ -333,5 +345,5 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
     };
   }
 
-  return { api, competitions, northTeams, fixtures, standings, context, check, leagueTeams, loadFixes, saveFixes };
+  return { api, competitions, northTeams, fixtures, standings, context, check, leagueTeams, leagueGames, loadFixes, saveFixes };
 }

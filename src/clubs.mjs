@@ -1,0 +1,217 @@
+// Páginas de clube: lista vem dos estaduais (times com jogo na temporada), sem chamada extra à API.
+// O editor ajusta no painel: esconder clube e apelidos usados para achar o clube nas manchetes do Giro.
+import { norm } from './core.mjs';
+import { slugify, pageHtml, esc } from './news.mjs';
+
+// Estados com página de clube (fase 1). Para incluir outro estado, acrescente a sigla aqui.
+export const CLUB_UFS = ['AM', 'PA'];
+export const UF_NAME = { AM: 'Amazonas', PA: 'Pará', RR: 'Roraima', AC: 'Acre', AP: 'Amapá', RO: 'Rondônia', TO: 'Tocantins' };
+
+// Apelidos padrão (o editor pode trocar no painel).
+// strong: basta aparecer na manchete. weak: só vale em manchete do mesmo estado (nome que também é palavra comum).
+// O padrão é comparado com o nome do clube na fonte, sem acento.
+const DEFAULTS = [
+  [/^(clube do )?remo\b/, ['Clube do Remo', 'Leão Azul'], ['Remo', 'azulino', 'azulinos', 'Baenão']],
+  [/paysandu/, ['Paysandu', 'Papão'], ['bicolor', 'bicolores', 'Curuzu']],
+  [/tuna/, ['Tuna Luso'], ['Tuna']],
+  [/aguia/, ['Águia de Marabá'], ['Águia']],
+  [/bragantino/, ['Bragantino-PA'], []],
+  [/^amazonas/, ['Amazonas FC', 'Onça-Pintada'], []],
+  [/^manaus/, ['Manaus FC'], []],
+  [/^nacional/, ['Nacional-AM'], ['Nacional', 'Naça']],
+  [/sao raimundo/, ['São Raimundo-AM'], ['São Raimundo']],
+  [/^fast/, ['Fast Clube'], ['Fast']],
+  [/princesa/, ['Princesa do Solimões'], ['Princesa']],
+  [/iranduba/, ['Iranduba'], []],
+  [/parintins/, ['Parintins FC'], []],
+];
+export function defaultAliases(apiName) {
+  const n = norm(apiName);
+  const d = DEFAULTS.find(([re]) => re.test(n));
+  return d ? { strong: d[1], weak: d[2] } : { strong: [], weak: [String(apiName || '').trim()].filter(Boolean) };
+}
+
+const words = s => ' ' + norm(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+// A manchete fala do clube?
+export function mentions(club, item) {
+  const t = words(item.title);
+  const has = a => { const w = words(a); return w.trim() && t.includes(w); };
+  return club.strong.some(has) || (item.uf === club.uf && club.weak.some(has));
+}
+const cleanList = v => (Array.isArray(v) ? v : String(v ?? '').split(','))
+  .map(x => String(x).trim().slice(0, 40)).filter(x => x.length >= 3).slice(0, 12);
+
+const FINISHED = new Set(['FT', 'AET', 'PEN']);
+const OFF = new Set(['PST', 'CANC', 'ABD', 'AWD', 'WO']);
+
+export function createClubs({ store, core, news, feeds, now = () => Date.now(), ufs = CLUB_UFS }) {
+  let mem = null, memAt = 0, memTtl = 0;
+
+  async function registry() {
+    if (!store) return mem?.reg || {};
+    try { return (await store.get('clubs', { type: 'json' })) || {}; } catch { return {}; }
+  }
+
+  async function list({ fresh = false } = {}) {
+    if (!fresh && mem && now() - memAt < memTtl) return mem.clubs;
+    const reg = await registry();
+    const { comps } = await core.context();
+    const out = [];
+    let complete = true;
+    for (const c of comps.filter(x => x.kind === 'state' && ufs.includes(x.uf))) {
+      try {
+        const { teams } = await core.leagueTeams(c.id);
+        for (const t of teams) if (!out.some(x => x.t.id === t.id)) out.push({ t, c });
+      } catch (e) { complete = false; }
+    }
+    // endereço fixo por clube: definido na primeira vez e guardado (link não muda se o nome for corrigido)
+    const used = new Set(Object.values(reg).map(r => r.slug));
+    let changed = false;
+    const clubs = out.map(({ t, c }) => {
+      const r = reg[t.id] || {};
+      if (!r.slug) {
+        let base = slugify(t.name || t.apiName), slug = base;
+        if (used.has(slug)) slug = `${base}-${c.uf.toLowerCase()}`;
+        for (let i = 2; used.has(slug); i++) slug = `${base}-${i}`;
+        used.add(slug); r.slug = slug; reg[t.id] = r; changed = true;
+      }
+      const d = defaultAliases(t.apiName);
+      return {
+        id: t.id, slug: r.slug, name: t.name || t.apiName, apiName: t.apiName, logo: t.logo, uf: c.uf,
+        league: c.id, leagueName: c.name, hidden: !!r.hidden,
+        strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak),
+      };
+    }).sort((a, b) => a.uf.localeCompare(b.uf) || a.name.localeCompare(b.name, 'pt-BR'));
+    if (changed && store) try { await store.setJSON('clubs', reg); } catch {}
+    mem = { clubs, reg }; memAt = now(); memTtl = complete ? 10 * 60e3 : 60e3;
+    return clubs;
+  }
+  const visible = async () => (await list()).filter(c => !c.hidden);
+  async function bySlug(slug) { return (await visible()).find(c => c.slug === slug) || null; }
+  async function byIds(ids = []) {
+    if (!ids.length) return [];
+    try { const all = await visible(); return ids.map(id => all.find(c => c.id === id)).filter(Boolean); } catch { return []; }
+  }
+
+  async function save(input) {
+    const id = Number(input?.id);
+    if (!Number.isInteger(id)) throw Object.assign(new Error('bad'), { code: 'invalid' });
+    const reg = await registry();
+    const r = reg[id] || {};
+    if (!r.slug) throw Object.assign(new Error('bad'), { code: 'invalid' });
+    r.hidden = !!input.hidden;
+    if (input.reset) { delete r.strong; delete r.weak; }
+    else { r.strong = cleanList(input.strong); r.weak = cleanList(input.weak); }
+    reg[id] = r;
+    if (store) await store.setJSON('clubs', reg);
+    mem = null;
+    return (await list({ fresh: true })).find(c => c.id === id);
+  }
+
+  // Dados da página do clube. Cada parte falha sozinha, sem derrubar a página.
+  async function page(slug) {
+    const club = await bySlug(slug);
+    if (!club) return null;
+    const t = now() / 1000;
+    const [games, table, own, giro] = await Promise.all([
+      core.leagueGames(club.league).then(r => {
+        const mine = r.games.filter(g => g.home.id === club.id || g.away.id === club.id);
+        return {
+          season: r.season, fallback: r.fallback, comp: r.comp.name,
+          last: mine.filter(g => FINISHED.has(g.status)).sort((a, b) => b.ts - a.ts).slice(0, 5),
+          next: mine.filter(g => !FINISHED.has(g.status) && !OFF.has(g.status) && g.ts > t - 3 * 3600).sort((a, b) => a.ts - b.ts).slice(0, 5),
+        };
+      }).catch(() => null),
+      core.standings(club.league).then(r => {
+        for (const g of r.groups) {
+          const row = g.rows.find(x => x.team.id === club.id);
+          if (row) return { group: g.name, row, size: g.rows.length, season: r.season };
+        }
+        return null;
+      }).catch(() => null),
+      news.byClub(club.id, 12).catch(() => []),
+      feeds.list({ limit: 300 }).then(r => r.items.filter(i => mentions(club, i)).slice(0, 15)).catch(() => []),
+    ]);
+    return { club, games, table, news: own, giro };
+  }
+
+  return { list, visible, bySlug, byIds, save, page };
+}
+
+// ---------- HTML ----------
+const day = ts => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', weekday: 'short', day: '2-digit', month: '2-digit' }).format(new Date(ts * 1000)).replace('.', '');
+const hour = ts => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', hour: '2-digit', minute: '2-digit' }).format(new Date(ts * 1000));
+const ago = ms => {
+  const m = Math.round((Date.now() - ms) / 60e3);
+  if (m < 60) return `há ${Math.max(1, m)} min`;
+  if (m < 1440) return `há ${Math.round(m / 60)} h`;
+  return `há ${Math.round(m / 1440)} d`;
+};
+const crest = (src, size = 20) => src ? `<img src="${esc(src)}" alt="" width="${size}" height="${size}" loading="lazy">` : '';
+const pt = s => String(s || '').replace(/\bSerie\b/, 'Série');
+// "1st Phase - 3" → "1ª fase, rodada 3"
+const roundPt = r => String(r || '').replace(/^(\d)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/Regular Season/i, 'Fase de grupos')
+  .replace(/ - (\d+)$/, ', rodada $1').replace(/Quarter-finals/i, 'quartas de final').replace(/Semi-finals/i, 'semifinal').replace(/Final/i, 'final')
+  .replace(/^Championship/i, 'Decisão');
+
+function gameRow(g, club) {
+  const done = FINISHED.has(g.status);
+  let res = '';
+  if (done && g.gh != null) {
+    const mine = g.home.id === club.id ? g.gh - g.ga : g.ga - g.gh;
+    res = mine > 0 ? '<b class="res v" title="Vitória">V</b>' : mine < 0 ? '<b class="res d" title="Derrota">D</b>' : '<b class="res e" title="Empate">E</b>';
+  }
+  const score = done ? `${esc(g.gh)} x ${esc(g.ga)}` : 'x';
+  return `<li>${res || '<span class="res"></span>'}<div><span class="when">${esc(day(g.ts))}${done ? '' : ` · ${esc(hour(g.ts))}`} · ${esc(roundPt(g.round))}</span>
+<div class="ln"><span class="tm h">${esc(g.home.name)}${crest(g.home.logo)}</span><span class="sc">${score}</span><span class="tm a">${crest(g.away.logo)}${esc(g.away.name)}</span></div></div></li>`;
+}
+
+export function clubHtml(d, origin) {
+  const { club, games, table, news, giro } = d;
+  const url = `${origin}/clube/${encodeURIComponent(club.slug)}`;
+  const title = `${club.name}: notícias, jogos e tabela | Arena Norte`;
+  const desc = `Tudo sobre o ${club.name}: próximos jogos, resultados, posição no ${pt(club.leagueName)} e as últimas notícias.`;
+  const sec = [];
+  if (games && (games.next.length || games.last.length)) {
+    const note = games.fallback ? `<p class="hint">Dados da temporada ${esc(games.season)}. A temporada atual aparece aqui assim que os jogos forem divulgados.</p>` : '';
+    sec.push(`<section class="cb"><h2 class="hd">Jogos no ${esc(pt(games.comp))}</h2>${note}
+${games.next.length ? `<h3>Próximos jogos</h3><ul class="cg">${games.next.map(g => gameRow(g, club)).join('')}</ul>` : ''}
+${games.last.length ? `<h3>Últimos resultados</h3><ul class="cg">${games.last.map(g => gameRow(g, club)).join('')}</ul>` : ''}</section>`);
+  }
+  if (table) {
+    const r = table.row;
+    sec.push(`<section class="cb"><h2 class="hd">Classificação</h2><p class="hint">${esc(roundPt(table.group.replace(': classificação geral', '')))} · temporada ${esc(table.season)}</p>
+<div class="cpos"><span class="big">${esc(r.rank)}º</span><span>de ${esc(table.size)}</span></div>
+<table class="cmini"><thead><tr><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>SG</th></tr></thead>
+<tbody><tr><td><b>${esc(r.points)}</b></td><td>${esc(r.played)}</td><td>${esc(r.win)}</td><td>${esc(r.draw)}</td><td>${esc(r.lose)}</td><td>${esc(r.diff > 0 ? '+' + r.diff : r.diff)}</td></tr></tbody></table>
+<p><a class="more" href="/#tabela">Ver tabela completa →</a></p></section>`);
+  }
+  const own = news.length ? `<section class="cb"><h2 class="hd">Notícias do Arena Norte</h2><ul class="alist">${news.map(n => `<li><a href="/noticia/${encodeURIComponent(n.slug)}">
+${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading="lazy" width="1200" height="675">` : ''}
+<span>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<b>${esc(n.title)}</b>${n.summary ? `<span class="sum">${esc(n.summary)}</span>` : ''}</span></a></li>`).join('')}</ul></section>` : '';
+  const gi = giro.length ? `<section class="cb"><h2 class="hd">Giro: o ${esc(club.name)} na imprensa</h2><p class="hint">Manchetes de outros sites. O link abre a matéria no site original.</p>
+<ol class="glist one">${giro.map(i => `<li><a href="${esc(i.link)}" target="_blank" rel="noopener nofollow"><span class="gt2">${esc(i.title)}</span><span class="meta">${esc(i.source)} · ${esc(ago(i.ts))}</span></a></li>`).join('')}</ol></section>` : '';
+  const empty = !own && !gi ? `<section class="cb"><p class="hint">Ainda não há notícias recentes sobre o ${esc(club.name)}. Volte em breve.</p></section>` : '';
+  const body = `<main class="w club">
+<p class="crumb"><a href="/clubes">Clubes</a> › ${esc(UF_NAME[club.uf] || club.uf)}</p>
+<div class="chead">${crest(club.logo, 72)}<div><h1 class="hd">${esc(club.name)}</h1><p class="meta">${esc(UF_NAME[club.uf] || club.uf)} · ${esc(pt(club.leagueName))}</p></div></div>
+<div class="cgrid"><div class="cmain">${own}${gi}${empty}</div><aside class="cside">${sec.join('')}</aside></div>
+<p><a class="back" href="/">← Placar e tabelas</a></p>
+</main>`;
+  return pageHtml({ title, desc, url, image: club.logo || `${origin}/og.jpg`, body,
+    ld: { '@context': 'https://schema.org', '@type': 'SportsTeam', name: club.name, sport: 'Futebol', url, logo: club.logo || undefined } });
+}
+
+export function clubsIndexHtml(clubs, origin) {
+  const by = new Map();
+  for (const c of clubs) (by.get(c.uf) || by.set(c.uf, []).get(c.uf)).push(c);
+  const body = `<main class="w club">
+<h1 class="hd">Clubes</h1>
+<p class="lead">Escolha o clube para ver notícias, próximos jogos e a posição na tabela.</p>
+${clubs.length ? [...by].map(([uf, list]) => `<section class="cb"><h2 class="hd">${esc(UF_NAME[uf] || uf)}</h2>
+<ul class="crests">${list.map(c => `<li><a href="/clube/${encodeURIComponent(c.slug)}">${crest(c.logo, 48)}<span>${esc(c.name)}</span></a></li>`).join('')}</ul></section>`).join('')
+    : '<p class="hint">A lista de clubes está sendo carregada. Tente de novo em alguns minutos.</p>'}
+<p><a class="back" href="/">← Placar e tabelas</a></p>
+</main>`;
+  return pageHtml({ title: 'Clubes do Norte | Arena Norte', desc: 'Notícias, jogos e tabela dos clubes do Amazonas e do Pará.', url: `${origin}/clubes`, image: `${origin}/og.jpg`, body });
+}
