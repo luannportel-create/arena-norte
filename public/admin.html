@@ -35,6 +35,7 @@
       <button role="tab" id="tab-c" aria-selected="false" data-t="c">Correções de dados</button>
       <button role="tab" id="tab-g" aria-selected="false" data-t="g">Giro do Norte</button>
       <button role="tab" id="tab-k" aria-selected="false" data-t="k">Clubes</button>
+      <button role="tab" id="tab-r" aria-selected="false" data-t="r">Ranking CBF</button>
     </div>
 
     <section id="pn" class="cols">
@@ -148,6 +149,23 @@
       <p class="hint">Cor: usada nos títulos da página do clube. "Detectar" pega a cor principal do escudo dos clubes ainda sem cor; ajuste à mão se precisar. O site escurece a cor automaticamente quando ela ficaria ilegível (ex.: amarelo).</p>
       <div class="scroll"><table class="ct kt"><thead><tr><th>Escudo</th><th>Clube</th><th>Mostrar</th><th>Cor</th><th>Apelidos fortes</th><th>Apelidos do estado</th><th></th></tr></thead><tbody id="ktb"></tbody></table></div>
       <p class="msg" id="kmsg" role="status"></p>
+    </section>
+    <section id="pr" class="card" hidden>
+      <div class="row"><h2 class="hd">Ranking CBF do Norte</h2><a class="btn ghost" href="/ranking" target="_blank" rel="noopener">Ver página Ranking</a></div>
+      <p class="hint">Copie as linhas do documento oficial da CBF e cole abaixo, uma por linha, com as colunas separadas por <b>tabulação</b> (colando de planilha ou PDF), <b>ponto e vírgula</b> ou dois espaços. Variações são opcionais (+3, -2 ou 0).
+      Clubes de fora do Norte são ignorados. Clique em <b>Conferir</b> para ver a prévia; só depois em <b>Salvar e publicar</b>.</p>
+      <div class="two">
+        <div><label for="redition">Edição (ano)</label><input id="redition" inputmode="numeric" maxlength="4" placeholder="2027"></div>
+        <div><label for="rreleased">Divulgado em</label><input id="rreleased" type="date"></div>
+      </div>
+      <label for="rsource">Link do documento oficial da CBF</label><input id="rsource" placeholder="https://">
+      <label for="rfeds">Federações <span class="hint">(posição; UF; pontos; variação de posição; variação de pontos)</span></label>
+      <textarea id="rfeds" rows="8" placeholder="22;AC;2.523;+1;+217"></textarea>
+      <label for="rclubs">Clubes <span class="hint">(posição; clube; UF; pontos; variação de posição; variação de pontos)</span></label>
+      <textarea id="rclubs" rows="12" placeholder="20;Remo;PA;6.000;+5;+800"></textarea>
+      <div class="row"><button class="btn ghost" id="rcheck" type="button">Conferir</button><button class="btn" id="rsave" type="button">Salvar e publicar</button></div>
+      <p class="msg" id="rmsg2" role="status"></p>
+      <div id="rprev"></div>
     </section>
   </div>
 </main>

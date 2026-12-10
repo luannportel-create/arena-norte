@@ -348,3 +348,23 @@ console.log('ok: todos os testes passaram');
   assert.throws(() => roundDraft({ comp, season: 2027, games, round: '1st Phase - Quarter-finals', kind: 'results' }), e => e.code === 'invalid');
   console.log('ok: matéria da rodada');
 }
+{
+  // Dados fictícios de teste (não são do ranking real)
+  const { createRanking, parseRanking, rankingHtml } = await import('../src/ranking.mjs');
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  const p = parseRanking('10\tPA\t3.000\t+2\t+150\n11;AM;2.900;-1;-20\nlixo', 'feds');
+  assert.equal(p.rows.length, 2); assert.equal(p.rows[0].pts, 3000); assert.equal(p.rows[1].dpos, -1); assert.equal(p.errors.length, 1);
+  const rk = createRanking({ store });
+  const bad = await rk.save({ edition: '27', released: '2026-12-07', feds: '', clubs: '' });
+  assert.ok(!bad.ok && bad.errors.length >= 2 && !kv.has('ranking'));
+  const dry = await rk.save({ edition: '2099', released: '2099-12-07', feds: '1;SP;9.000;0;0\n10;PA;3.000;2;150', clubs: '50;Time Teste A;PA;1.000;+3;+10\n5;Time Paulista;SP;9.000;0;0\n80;Time Teste B;AM;800;-2;-5', dry: true });
+  assert.ok(dry.ok && !kv.has('ranking') && dry.preview.clubs.length === 2 && dry.preview.ignored === 1);
+  const ok = await rk.save({ edition: '2099', released: '2099-12-07', sourceUrl: 'https://exemplo.test/ranking.pdf', feds: '1;SP;9.000;0;0\n10;PA;3.000;2;150', clubs: '50;Time Teste A;PA;1.000;+3;+10\n80;Time Teste B;AM;800;-2;-5' });
+  assert.ok(ok.ok && kv.has('ranking'));
+  const html = rankingHtml(await rk.get(), 'https://x', [{ name: 'Time Teste A', uf: 'PA', slug: 'time-teste-a' }]);
+  assert.ok(html.includes('Time Teste A é o clube do Norte mais bem colocado') && html.includes('href="/clube/time-teste-a"'));
+  assert.ok(html.includes('Pará') && !html.includes('São Paulo') && html.includes('07/12/2099') && html.includes('▲ 3'));
+  assert.ok(rankingHtml(null, 'https://x').includes('entra aqui em breve'));
+  console.log('ok: ranking CBF do Norte');
+}

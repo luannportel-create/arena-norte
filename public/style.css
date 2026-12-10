@@ -226,3 +226,15 @@ a.spon:hover{border-color:var(--g2);color:var(--g2)}
 /* Rodapé sempre no fim da tela, mesmo em páginas curtas */
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 body>footer{margin-top:auto}
+
+/* Ranking CBF do Norte */
+.rk h2.hd{margin:28px 0 10px;font-size:24px}
+.rkt{width:100%;border-collapse:collapse;font-size:15px}
+.rkt th{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}
+.rkt td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.rkt .l{text-align:left;white-space:normal}
+.rkt tbody tr:nth-child(-n+3) td:first-child b{color:var(--o)}
+.rkt .up{color:var(--g2);font-weight:600}.rkt .dn{color:#c0392b;font-weight:600}.rkt .eq{color:var(--mut)}
+.art .rkt a{text-decoration:none;font-weight:600}
+.rk .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:600px){.rkt{font-size:14px}.rkt th,.rkt td{padding:8px 4px}.rkt th{font-size:11px}}

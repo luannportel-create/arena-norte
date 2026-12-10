@@ -203,7 +203,7 @@ async function loadComps() {
     const states = st.comps.filter(c => c.kind === 'state').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), others = st.comps.filter(c => c.kind !== 'state');
     $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' +
       (states.length ? '<button type="button" class="ddb" id="ddb" aria-expanded="false" aria-controls="ddm">Estaduais <span aria-hidden="true">▾</span></button>' : '') +
-      others.map(item).join('') + '<a href="/clubes">Clubes</a>';
+      others.map(item).join('') + '<a href="/clubes">Clubes</a><a href="/ranking">Ranking</a>';
     $('ddmi').innerHTML = states.map(item).join('');
     st.league = st.comps[0]?.id ?? null;
   } catch (e) {

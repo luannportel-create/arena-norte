@@ -34,8 +34,9 @@ $('logout').addEventListener('click', () => { try { sessionStorage.removeItem('a
 document.querySelector('.tabs2').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('.tabs2 button').forEach(t => t.setAttribute('aria-selected', t === b));
-  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c'; $('pg').hidden = b.dataset.t !== 'g'; $('pk').hidden = b.dataset.t !== 'k';
+  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c'; $('pg').hidden = b.dataset.t !== 'g'; $('pk').hidden = b.dataset.t !== 'k'; $('pr').hidden = b.dataset.t !== 'r';
   if (b.dataset.t === 'k') loadClubs();
+  if (b.dataset.t === 'r' && !rLoaded) loadRanking();
   if (b.dataset.t === 'g' && !gLoaded) loadGiro();
 });
 
@@ -457,4 +458,31 @@ $('rgen').addEventListener('click', async () => {
 });
 
 if (pw) enter();
+
+// ---------- ranking CBF ----------
+let rLoaded = false;
+const rowsToText = (rows, kind) => rows.map(r => kind === 'feds' ? [r.pos, r.uf, r.pts, r.dpos, r.dpts].join(';') : [r.pos, r.name, r.uf, r.pts, r.dpos, r.dpts].join(';')).join('\n');
+async function loadRanking() {
+  try {
+    const { ranking: r } = await call('/api/admin/ranking'); rLoaded = true;
+    if (!r) return msg($('rmsg2'), 'Nenhum ranking publicado ainda.');
+    $('redition').value = r.edition; $('rreleased').value = r.released; $('rsource').value = r.sourceUrl || '';
+    $('rfeds').value = rowsToText(r.feds, 'feds'); $('rclubs').value = rowsToText(r.clubs, 'clubs');
+    msg($('rmsg2'), `Publicado: edição ${r.edition}, ${r.feds.length} federações e ${r.clubs.length} clubes do Norte.`, 'ok');
+  } catch (e) { msg($('rmsg2'), ERR[e.message] || 'Não consegui carregar o ranking.', 'err'); }
+}
+async function sendRanking(dry) {
+  const body = { edition: $('redition').value.trim(), released: $('rreleased').value, sourceUrl: $('rsource').value.trim(), feds: $('rfeds').value, clubs: $('rclubs').value, dry };
+  try {
+    const r = await call('/api/admin/ranking', { method: 'POST', body: JSON.stringify(body) });
+    const p = r.preview, norte = new Set(['AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO']);
+    $('rprev').innerHTML = (r.errors.length ? `<p class="msg err">Corrija antes de publicar:</p><ul class="hint">${r.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '') +
+      `<p class="hint">Prévia: ${p.feds.length} federações (${p.feds.filter(f => norte.has(f.uf)).length} do Norte) e ${p.clubs.length} clubes do Norte${p.ignored ? `; ${p.ignored} clubes de outras regiões ignorados` : ''}. Confira linha a linha contra o documento.</p>` +
+      (p.clubs.length ? `<div class="scroll"><table class="ct"><thead><tr><th>Norte</th><th>Brasil</th><th>Clube</th><th>UF</th><th>Pontos</th><th>Var.</th></tr></thead><tbody>${p.clubs.map((c, i) => `<tr><td>${i + 1}</td><td>${c.pos}</td><td>${esc(c.name)}</td><td>${c.uf}</td><td>${c.pts.toLocaleString('pt-BR')}</td><td>${c.dpos > 0 ? '+' : ''}${c.dpos}</td></tr>`).join('')}</tbody></table></div>` : '');
+    if (!r.ok) return msg($('rmsg2'), 'Há linhas com problema (lista abaixo).', 'err');
+    msg($('rmsg2'), dry ? 'Tudo certo. Confira a prévia e clique em Salvar e publicar.' : 'Ranking publicado. A página atualiza em até 2 minutos.', 'ok');
+  } catch (e) { msg($('rmsg2'), ERR[e.message] || 'Não consegui salvar.', 'err'); }
+}
+$('rcheck').addEventListener('click', () => sendRanking(true));
+$('rsave').addEventListener('click', () => { if (confirm('Publicar o ranking no site? Confira antes contra o documento oficial da CBF.')) sendRanking(false); });
 }

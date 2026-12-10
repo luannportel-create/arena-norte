@@ -8,8 +8,9 @@ import { createImages } from '../../src/images.mjs';
 import { createFeeds } from '../../src/feeds.mjs';
 import { createClubs, clubHtml, clubsIndexHtml } from '../../src/clubs.mjs';
 import { listRounds, suggest, roundDraft } from '../../src/rounds.mjs';
+import { createRanking, rankingHtml } from '../../src/ranking.mjs';
 
-let core, news, images, feeds, clubs, store;
+let core, news, images, feeds, clubs, ranking, store;
 const LIVE_TTL = Number(process.env.LIVE_TTL || 120); // segundos de cache dos jogos de hoje
 
 function reply(body, status, ttl) {
@@ -39,6 +40,7 @@ async function init() {
   images = createImages({ store });
   feeds = createFeeds({ store, userAgent: process.env.FEED_UA || undefined });
   clubs = createClubs({ store, core, news, feeds });
+  ranking = createRanking({ store });
 }
 
 const HTML_HEAD = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
@@ -54,6 +56,12 @@ export default async (req) => {
     return new Response(listHtml(await news.published(5000), url.origin, Number(url.searchParams.get('p')) || 1), { headers: {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
+  }
+  // Ranking CBF do Norte
+  if (url.pathname === '/ranking' || url.pathname === '/ranking/') {
+    const r = await ranking.get();
+    const site = r ? await clubs.visible().catch(() => []) : [];
+    return new Response(rankingHtml(r, url.origin, site), { headers: HTML_HEAD });
   }
   // Páginas de clube
   if (url.pathname === '/clubes' || url.pathname === '/clubes/') {
@@ -83,7 +91,7 @@ export default async (req) => {
   }
   if (url.pathname === '/sitemap.xml') {
     const iso = ms => new Date(ms).toISOString();
-    const pages = ['/', '/noticias', '/clubes', '/sobre', '/contato', '/anuncie', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
+    const pages = ['/', '/noticias', '/clubes', '/ranking', '/sobre', '/contato', '/anuncie', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
     const arts = (await news.published(1000)).map(n => `<url><loc>${url.origin}/noticia/${encodeURIComponent(n.slug)}</loc><lastmod>${iso(n.updatedAt || n.publishedAt)}</lastmod></url>`);
     const cl = (await clubs.visible().catch(() => [])).map(c => `<url><loc>${url.origin}/clube/${encodeURIComponent(c.slug)}</loc></url>`);
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...cl, ...arts].join('\n')}\n</urlset>`,
@@ -178,6 +186,8 @@ export default async (req) => {
         try { return reply({ draft: roundDraft({ comp: g.comp, season: g.season, games: g.games, round, kind: url.searchParams.get('kind') }) }, 200); }
         catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message }, 400); throw e; }
       }
+      if (a === 'ranking' && req.method === 'GET') return reply({ ranking: await ranking.raw() }, 200);
+      if (a === 'ranking' && req.method === 'POST') return reply(await ranking.save(await req.json()), 200);
       if (a === 'teams') return reply(await core.leagueTeams(url.searchParams.get('league')), 200);
       if (a === 'fixes' && req.method === 'GET') return reply(await core.loadFixes(), 200);
       if (a === 'fixes' && req.method === 'POST') return reply(await core.saveFixes(await req.json()), 200);
@@ -194,4 +204,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/clubes', '/clube/*', '/img/*', '/robots.txt', '/sitemap.xml'] };
+export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/clubes', '/clube/*', '/ranking', '/img/*', '/robots.txt', '/sitemap.xml'] };
