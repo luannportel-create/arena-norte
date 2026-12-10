@@ -461,14 +461,14 @@ if (pw) enter();
 
 // ---------- ranking CBF ----------
 let rLoaded = false;
-const rowsToText = (rows, kind) => rows.map(r => kind === 'feds' ? [r.pos, r.uf, r.pts, r.dpos, r.dpts].join(';') : [r.pos, r.name, r.uf, r.pts, r.dpos, r.dpts].join(';')).join('\n');
+const rowsToText = (rows, kind) => rows.map(r => (kind === 'feds' ? [r.pos, r.uf, r.pts, r.dpos, r.dpts] : [r.pos, r.name, r.uf, r.pts, r.dpos, r.dpts]).map(x => x ?? '').join(';').replace(/;+$/, '')).join('\n');
 async function loadRanking() {
   try {
     const { ranking: r } = await call('/api/admin/ranking'); rLoaded = true;
     if (!r) return msg($('rmsg2'), 'Nenhum ranking publicado ainda.');
     $('redition').value = r.edition; $('rreleased').value = r.released; $('rsource').value = r.sourceUrl || '';
     $('rfeds').value = rowsToText(r.feds, 'feds'); $('rclubs').value = rowsToText(r.clubs, 'clubs');
-    msg($('rmsg2'), `Publicado: edição ${r.edition}, ${r.feds.length} federações e ${r.clubs.length} clubes do Norte.`, 'ok');
+    msg($('rmsg2'), `${r.seed ? 'Dados carregados dos PDFs oficiais (ainda não salvos por você)' : 'Publicado'}: edição ${r.edition}, ${r.feds.length} federações e ${r.clubs.length} clubes do Norte.`, 'ok');
   } catch (e) { msg($('rmsg2'), ERR[e.message] || 'Não consegui carregar o ranking.', 'err'); }
 }
 async function sendRanking(dry) {

@@ -2,6 +2,7 @@
 // O editor cola as linhas do documento no painel; nada é inventado nem buscado automaticamente.
 import { pageHtml, esc } from './news.mjs';
 import { CLUB_UFS, UF_NAME } from './clubs.mjs';
+import SEED from './ranking-seed.mjs';
 
 const KEY = 'ranking';
 const NORTE = new Set(CLUB_UFS);
@@ -9,6 +10,10 @@ const UF_ALL = new Set('AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ
 
 const num = s => { const t = String(s ?? '').trim().replace(/\s/g, ''); if (!t || /^[-–=]$/.test(t)) return 0;
   const n = Number(t.replace(/^\+/, '').replace(/\./g, '').replace(',', '.').replace('–', '-')); return Number.isFinite(n) ? n : NaN; };
+// Variação: "+3", "-2", "▲3", "▼2", "–" ou "0" (sem mudança), "NOVO" (estreia no ranking). Ausente = não informada.
+const vary = s => { if (s === undefined) return null; const t = String(s).trim();
+  if (/^novo$/i.test(t)) return 'novo'; return num(t.replace(/^▲\s*/, '+').replace(/^▼\s*/, '-')); };
+const bad = v => Number.isNaN(v);
 const cells = line => line.split(/\t|;|\s{2,}/).map(s => s.trim()).filter(Boolean);
 
 // Federações: "posição; UF; pontos; variação de posição; variação de pontos" (variações opcionais)
@@ -19,12 +24,12 @@ export function parseRanking(text, kind) {
     const line = raw.trim(); if (!line || /^#/.test(line)) return;
     const c = cells(line), at = `Linha ${i + 1}`;
     if (kind === 'feds') {
-      const [pos, uf, pts, dpos, dpts] = [num(c[0]), String(c[1] || '').toUpperCase(), num(c[2]), num(c[3]), num(c[4])];
-      if (!(pos >= 1 && pos <= 27) || !UF_ALL.has(uf) || !(pts >= 0) || Number.isNaN(dpos) || Number.isNaN(dpts)) return errors.push(`${at}: "${line}"`);
+      const [pos, uf, pts, dpos, dpts] = [num(c[0]), String(c[1] || '').toUpperCase(), num(c[2]), vary(c[3]), vary(c[4])];
+      if (!(pos >= 1 && pos <= 27) || !UF_ALL.has(uf) || !(pts >= 0) || bad(dpos) || bad(dpts) || dpts === 'novo') return errors.push(`${at}: "${line}"`);
       rows.push({ pos, uf, pts, dpos, dpts });
     } else {
-      const [pos, name, uf, pts, dpos, dpts] = [num(c[0]), String(c[1] || ''), String(c[2] || '').toUpperCase(), num(c[3]), num(c[4]), num(c[5])];
-      if (!(pos >= 1 && pos <= 999) || name.length < 2 || name.length > 60 || !UF_ALL.has(uf) || !(pts >= 0) || Number.isNaN(dpos) || Number.isNaN(dpts)) return errors.push(`${at}: "${line}"`);
+      const [pos, name, uf, pts, dpos, dpts] = [num(c[0]), String(c[1] || ''), String(c[2] || '').toUpperCase(), num(c[3]), vary(c[4]), vary(c[5])];
+      if (!(pos >= 1 && pos <= 999) || name.length < 2 || name.length > 60 || !UF_ALL.has(uf) || !(pts >= 0) || bad(dpos) || bad(dpts) || dpts === 'novo') return errors.push(`${at}: "${line}"`);
       rows.push({ pos, name, uf, pts, dpos, dpts });
     }
   });
@@ -38,7 +43,7 @@ export function createRanking({ store }) {
   return {
     async get() {
       if (mem && Date.now() - mem.at < 60e3) return mem.v;
-      const v = store ? await store.get(KEY, { type: 'json' }).catch(() => null) : null;
+      const v = (store ? await store.get(KEY, { type: 'json' }).catch(() => null) : null) || SEED;
       mem = { at: Date.now(), v }; return v;
     },
     // dry: só confere (prévia no painel), sem salvar
@@ -56,13 +61,13 @@ export function createRanking({ store }) {
       await store.setJSON(KEY, v); mem = { at: Date.now(), v };
       return { ok: true, errors: [], preview: v };
     },
-    raw: () => store ? store.get(KEY, { type: 'json' }).catch(() => null) : null,
+    raw: async () => (store ? await store.get(KEY, { type: 'json' }).catch(() => null) : null) || SEED,
   };
 }
 
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const fmt = n => new Intl.NumberFormat('pt-BR').format(n);
-const delta = (d, unit = '') => d > 0 ? `<span class="up">▲ ${fmt(d)}${unit}</span>` : d < 0 ? `<span class="dn">▼ ${fmt(-d)}${unit}</span>` : '<span class="eq">=</span>';
+const delta = (d, unit = '') => d === null || d === undefined ? '<span class="eq">·</span>' : d === 'novo' ? '<span class="nw">novo</span>' : d > 0 ? `<span class="up">▲ ${fmt(d)}${unit}</span>` : d < 0 ? `<span class="dn">▼ ${fmt(-d)}${unit}</span>` : '<span class="eq">=</span>';
 const day = iso => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
 
 // Liga o nome do ranking à página do clube (nome igual, ou um contém o outro com o mesmo estado)
@@ -83,15 +88,18 @@ export function rankingHtml(r, origin, siteClubs = []) {
     return pageHtml({ title: 'Ranking CBF do Norte | Arena Norte', desc: 'Clubes e federações do Norte no ranking oficial da CBF.', url, image: `${origin}/og.jpg`, body });
   }
   const link = linker(siteClubs);
+  // Posição no Norte com empate: quem divide a posição nacional divide a do Norte
+  const nrank = (list, row) => 1 + list.filter(x => x.pos < row.pos).length;
+  const hasDpts = list => list.some(x => x.dpts !== null && x.dpts !== undefined);
   const feds = r.feds.filter(f => NORTE.has(f.uf));
   const top = r.clubs[0];
   const fedT = feds.length ? `<h2 class="hd">Federações</h2>
-<div class="scroll"><table class="rkt"><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Estado</th><th>Pontos</th><th>Var. posição</th><th class="hm">Var. pontos</th></tr></thead><tbody>
-${feds.map((f, i) => `<tr><td><b>${i + 1}º</b></td><td>${f.pos}º</td><td class="l">${esc(UF_NAME[f.uf])}</td><td><b>${fmt(f.pts)}</b></td><td>${delta(f.dpos)}</td><td class="hm">${delta(f.dpts)}</td></tr>`).join('')}
+<div class="scroll"><table class="rkt"><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Estado</th><th>Pontos</th><th>Var. posição</th>${hasDpts(feds) ? '<th class="hm">Var. pontos</th>' : ''}</tr></thead><tbody>
+${feds.map(f => `<tr><td><b>${nrank(feds, f)}º</b></td><td>${f.pos}º</td><td class="l">${esc(UF_NAME[f.uf])}</td><td><b>${fmt(f.pts)}</b></td><td>${delta(f.dpos)}</td>${hasDpts(feds) ? `<td class="hm">${delta(f.dpts)}</td>` : ''}</tr>`).join('')}
 </tbody></table></div>` : '';
   const clubT = r.clubs.length ? `<h2 class="hd">Clubes</h2>
 <div class="scroll"><table class="rkt"><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Clube</th><th>UF</th><th>Pontos</th><th>Var. posição</th></tr></thead><tbody>
-${r.clubs.map((c, i) => `<tr><td><b>${i + 1}º</b></td><td>${c.pos}º</td><td class="l">${link(c.name, c.uf)}</td><td>${c.uf}</td><td><b>${fmt(c.pts)}</b></td><td>${delta(c.dpos)}</td></tr>`).join('')}
+${r.clubs.map(c => `<tr><td><b>${nrank(r.clubs, c)}º</b></td><td>${c.pos}º</td><td class="l">${link(c.name, c.uf)}</td><td>${c.uf}</td><td><b>${fmt(c.pts)}</b></td><td>${delta(c.dpos)}</td></tr>`).join('')}
 </tbody></table></div>` : '';
   const src = `<p class="fonte">Fonte: CBF, Ranking Nacional de Clubes e Ranking Nacional de Federações ${esc(r.edition)}, divulgados em ${esc(day(r.released))}${r.sourceUrl ? ` (<a href="${esc(r.sourceUrl)}" rel="nofollow noopener" target="_blank">documento oficial</a>)` : ''}. "Norte" é a posição entre os clubes e federações dos sete estados da região; "Brasil", a posição nacional. As setas mostram a variação em relação à edição anterior.</p>`;
   const body = `<main class="w art page rk">

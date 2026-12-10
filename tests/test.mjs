@@ -366,5 +366,16 @@ console.log('ok: todos os testes passaram');
   assert.ok(html.includes('Time Teste A é o clube do Norte mais bem colocado') && html.includes('href="/clube/time-teste-a"'));
   assert.ok(html.includes('Pará') && !html.includes('São Paulo') && html.includes('07/12/2099') && html.includes('▲ 3'));
   assert.ok(rankingHtml(null, 'https://x').includes('entra aqui em breve'));
+  // Dados reais extraídos dos PDFs da CBF (edição 2027)
+  const SEED = (await import('../src/ranking-seed.mjs')).default;
+  assert.equal(SEED.feds.length, 27); assert.equal(SEED.clubs.length, 37);
+  assert.equal(SEED.feds.reduce((a, f) => a + f.pos, 0), 378, 'posições 1 a 27, sem falha');
+  assert.deepEqual(SEED.clubs.slice(0, 2).map(c => [c.pos, c.name, c.pts]), [[26, 'Remo', 6191], [34, 'Paysandu', 4472]]);
+  const real = rankingHtml(SEED, 'https://x');
+  assert.ok(real.includes('Remo é o clube do Norte mais bem colocado no ranking da CBF, em 26º lugar'));
+  assert.ok(real.includes('>novo<') && !real.includes('Var. pontos'));
+  const tie = [...real.matchAll(/<tr><td><b>(\d+)º<\/b><\/td><td>151º/g)].map(m => m[1]);
+  assert.equal(tie.length, 2); assert.equal(tie[0], tie[1], 'empate na posição nacional = empate no Norte');
+  assert.equal(parseRanking('63;Águia de Marabá;PA;1.829;▲4\n138;Guaporé;RO;400;NOVO', 'clubs').rows.map(r => r.dpos).join(), '4,novo');
   console.log('ok: ranking CBF do Norte');
 }
