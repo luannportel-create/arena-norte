@@ -55,6 +55,12 @@ export function readable(color, bg) {
   return hex(c);
 }
 
+// Cor de fundo (texto branco por cima) e escudo do clube para capas e cartões
+export function clubTheme(c) {
+  if (!c) return null;
+  return { id: c.id, name: c.name, logo: c.logo || '', bg: validColor(c.color) ? readable(c.color, '#ffffff') : '#064e43' };
+}
+
 const FINISHED = new Set(['FT', 'AET', 'PEN']);
 const OFF = new Set(['PST', 'CANC', 'ABD', 'AWD', 'WO']);
 

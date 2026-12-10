@@ -6,7 +6,7 @@ import { createNews, articleHtml, listHtml } from '../../src/news.mjs';
 import { jobKey, validId } from '../../src/draft.mjs';
 import { createImages } from '../../src/images.mjs';
 import { createFeeds } from '../../src/feeds.mjs';
-import { createClubs, clubHtml, clubsIndexHtml } from '../../src/clubs.mjs';
+import { createClubs, clubHtml, clubsIndexHtml, clubTheme } from '../../src/clubs.mjs';
 import { listRounds, suggest, roundDraft } from '../../src/rounds.mjs';
 import { createRanking, rankingHtml } from '../../src/ranking.mjs';
 
@@ -78,7 +78,9 @@ export default async (req) => {
   if (url.pathname.startsWith('/noticia/')) {
     const n = await news.bySlug(decodeURIComponent(url.pathname.slice(9)));
     if (!n) return new Response('<!DOCTYPE html><meta charset="utf-8"><title>Notícia não encontrada</title><p>Notícia não encontrada. <a href="/">Voltar</a></p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
-    return new Response(articleHtml(n, url.origin, await clubs.byIds(n.clubs)), { headers: {
+    const cl = await clubs.byIds(n.clubs);
+    const cover = Number(n.coverTeam) && (cl.find(c => c.id === Number(n.coverTeam)) || (await clubs.byIds([Number(n.coverTeam)]))[0]);
+    return new Response(articleHtml(n, url.origin, cl, clubTheme(cover || cl[0])), { headers: {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
   }
@@ -126,7 +128,11 @@ export default async (req) => {
       return reply({ ...data, stale: meta.stale || null }, 200, meta.stale ? 120 : 300);
     }
     if (route === 'news') {
-      return reply({ news: (await news.published(20)).map(({ body, ...n }) => n) }, 200, 60);
+      // Tema do clube (cor e escudo) para as notícias sem foto
+      const list = (await news.published(20)).map(({ body, ...n }) => n);
+      const ids = [...new Set(list.flatMap(n => [Number(n.coverTeam) || 0, ...n.clubs]).filter(Boolean))];
+      const byId = new Map((await clubs.byIds(ids)).map(c => [c.id, c]));
+      return reply({ news: list.map(n => ({ ...n, theme: clubTheme(byId.get(Number(n.coverTeam)) || n.clubs.map(id => byId.get(id)).find(Boolean)) })) }, 200, 60);
     }
     if (route === 'feed') {
       return reply(await feeds.list({ uf: url.searchParams.get('uf') || '' }), 200, 300);

@@ -149,46 +149,65 @@ function wrap(x, text, max) {
   return lines;
 }
 
-// Capa automática: título + etiqueta + escudo, nas cores do Arena Norte
+// Capa automática: cor e escudo do clube da matéria (ou as cores do Arena Norte), etiqueta e título
+const MAP = new Path2D('M67.5 0L70.5 1.6L69.8 4.6L72.1 7.4L70.1 14.4L75.1 22.1L77.9 22.1L80.6 25.6L88.8 20.8L90.2 19.1L95.7 16.3L101.2 18L108.2 17.3L114.4 5.3L120 19.1L125.8 22.7L121.8 27.5L122.4 30.8L132.1 32.6L127.6 39.6L136 33.9L146.4 36.7L138.4 53.2L133.4 56.6L137.4 59.8L135.6 68.1L138.2 71.5L142.1 71.6L138.8 77.1L143.8 83.5L139.9 86.6L142.1 92.7L131.3 94.8L128 91.7L123.4 93.9L121.8 91.7L119.3 92.9L118.6 86.4L120.3 79.8L87.6 78.8L82.6 75.2L80.5 70.8L78.4 75.6L63.3 75.6L63.3 84.5L71.8 84.6L70.7 87.9L71.6 89.8L67.6 95.1L48.5 91.9L43.5 86.9L43.4 80.8L36.8 81.5L29.2 87.6L17.6 88.7L17.4 80.7L9.2 84.1L0 72.7L0.6 69.1L3 67L2.9 61.8L8.4 55.3L14.3 53.4L17.7 38.1L14 33.7L14 29.8L19 27.2L18.5 26.3L14.8 26.2L15.9 21.7L25.3 21.7L29.8 20.4L30.8 26L39.4 26.5L49.7 17.9L49.3 17.4L45.6 16.9L42.6 7.6L50.7 9.8Z');
+const hrgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hhex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const hlum = a => { const [r, g, b] = a.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+// escurece a cor do clube até o texto branco ficar legível (mesma regra do site)
+function darkFor(c) { let a = hrgb(c); for (let i = 0; i < 40 && (1.05 / (hlum(a) + 0.05)) < 4.5; i++) a = a.map(v => v * 0.92); return hhex(a); }
+const shade = (c, k) => hhex(hrgb(c).map(v => v * k));
+function coverClub() {
+  const id = Number($('cteam').value) || getClubs()[0];
+  return id ? { id, club: clubs.find(c => c.id === id) } : null;
+}
 async function renderAuto() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
-  try { await Promise.all([document.fonts.load('700 80px "Barlow Condensed"'), document.fonts.load('700 26px Inter')]); } catch {}
-  const crest = await loadCrest($('cteam').value);
-  x.fillStyle = '#064e43'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#043a32'; x.beginPath(); x.moveTo(W * 0.64, 0); x.lineTo(W, 0); x.lineTo(W, H); x.lineTo(W * 0.5, H); x.fill();
-  x.fillStyle = '#ff6a13'; x.fillRect(0, H - 14, W, 14);
-  // marca
-  x.save(); x.translate(72, 56); x.scale(1.7, 1.7);
-  x.fillStyle = '#fff'; x.beginPath(); x.arc(15, 15, 14, 0, 7); x.fill();
-  x.strokeStyle = '#064e43'; x.lineWidth = 3; x.lineCap = 'round'; x.stroke(new Path2D('M3 18c5-3 9 3 14 0s8-4 10-2'));
-  x.fillStyle = '#ff6a13'; x.beginPath(); x.arc(15, 10, 4, 0, 7); x.fill();
-  x.restore();
-  x.font = '700 46px "Barlow Condensed", Inter, sans-serif'; x.textBaseline = 'middle';
-  x.fillStyle = '#fff'; x.fillText('Arena', 136, 82);
-  x.fillStyle = '#ff6a13'; x.fillText('Norte', 136 + x.measureText('Arena ').width, 82);
-  // escudo
+  try { await Promise.all([document.fonts.load('700 80px "Barlow Condensed"'), document.fonts.load('800 26px Figtree')]); } catch {}
+  const pick = coverClub();
+  const crest = pick ? await loadCrest(String(pick.id)) : null;
+  const col = pick && /^#[0-9a-f]{6}$/i.test(pick.club?.color || '') ? darkFor(pick.club.color) : '#064e43';
+  // fundo: cor do clube em degradê, faixa diagonal mais escura
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, col); g.addColorStop(1, shade(col, 0.62));
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.moveTo(W * 0.62, 0); x.lineTo(W, 0); x.lineTo(W, H); x.lineTo(W * 0.48, H); x.fill();
+  // escudo grande em marca d'água + escudo nítido
   if (crest) {
-    const box = 330, s = Math.min(box / crest.width, box / crest.height), w = crest.width * s, h = crest.height * s;
-    x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.arc(W - 240, H / 2, 215, 0, 7); x.fill();
-    x.drawImage(crest, W - 240 - w / 2, H / 2 - h / 2, w, h);
+    const fit = (box) => { const s = Math.min(box / crest.width, box / crest.height); return [crest.width * s, crest.height * s]; };
+    x.save(); x.globalAlpha = 0.12; const [bw, bh] = fit(760); x.drawImage(crest, W - 330 - bw / 2, H / 2 - bh / 2, bw, bh); x.restore();
+    x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 24; x.shadowOffsetY = 8;
+    const [w, h] = fit(300); x.drawImage(crest, W - 230 - w / 2, H / 2 - h / 2, w, h); x.restore();
   }
+  x.fillStyle = '#ff6a13'; x.fillRect(0, H - 12, W, 12);
+  // marca: mapa do Norte + Arena Norte
+  x.save(); x.translate(72, 52);
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, 74, 52, 9); x.fill();
+  x.translate(6, 5); x.scale(62 / 146.4, 42 / 95.1); x.fillStyle = '#064e43'; x.fill(MAP); x.restore();
+  x.font = '700 50px "Barlow Condensed", Figtree, sans-serif'; x.textBaseline = 'middle';
+  x.fillStyle = '#fff'; x.fillText('Arena', 162, 80);
+  x.fillStyle = '#ff6a13'; x.fillText('Norte', 162 + x.measureText('Arena ').width, 80);
   // etiqueta e título
-  const maxW = crest ? 700 : 1040;
-  let y = 190;
+  const maxW = crest ? 690 : 1040;
+  let y = 196;
   const tag = $('ntag').value.trim().toUpperCase();
   x.textBaseline = 'alphabetic';
-  if (tag) { x.font = '700 28px Inter, sans-serif'; x.fillStyle = '#ff6a13'; x.fillText(tag, 72, y); y += 24; }
+  if (tag) {
+    x.font = '800 26px Figtree, sans-serif'; const tw = x.measureText(tag).width;
+    x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.roundRect(72, y - 30, tw + 28, 42, 8); x.fill();
+    x.fillStyle = '#fff'; x.fillText(tag, 86, y); y += 30;
+  }
   const title = $('ntitle').value.trim() || 'Título da notícia';
-  let size = 96, lines;
-  do { x.font = `700 ${size}px "Barlow Condensed", Inter, sans-serif`; lines = wrap(x, title, maxW); size -= 4; } while (lines.length > 4 && size > 50);
+  let size = 92, lines;
+  do { x.font = `800 ${size}px Figtree, sans-serif`; lines = wrap(x, title, maxW); size -= 4; } while (lines.length > 4 && size > 46);
   if (lines.length > 4) { lines = lines.slice(0, 4); lines[3] = lines[3].replace(/\s*\S*$/, '') + '…'; }
   size += 4;
-  x.fillStyle = '#fff';
-  lines.forEach((l, i) => x.fillText(l, 72, y + size * (i + 1) * 1.0));
-  x.font = '500 24px Inter, sans-serif'; x.fillStyle = '#b9ccc6';
-  x.fillText('Futebol da Região Norte', 72, H - 50);
-  return canvasBlob(c, 0.86);
+  x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 12;
+  lines.forEach((l, i) => x.fillText(l, 72, y + size * (i + 1) * 1.08));
+  x.shadowBlur = 0;
+  x.font = '600 24px Figtree, sans-serif'; x.fillStyle = 'rgba(255,255,255,.78)';
+  x.fillText(pick?.club ? `${pick.club.name} · futebol da Região Norte` : 'Futebol da Região Norte', 72, H - 46);
+  return canvasBlob(c, 0.88);
 }
 
 let tPrev;
@@ -376,7 +395,7 @@ async function loadClubs() {
       <td><button class="btn ghost ksave" type="button">Salvar</button></td></tr>`).join('')
     : '<tr><td colspan="7" class="empty2">Nenhum clube encontrado na temporada.</td></tr>';
 }
-$('nclubs').addEventListener('change', () => { clubTouched = true; });
+$('nclubs').addEventListener('change', () => { clubTouched = true; refreshAuto(); });
 $('ntitle').addEventListener('input', () => { if (!clubTouched && clubs.length) setClubs(suggest($('ntitle').value)); });
 async function saveClub(tr) {
   const st = tr.querySelector('.kst').value.trim(), wk = tr.querySelector('.kwk').value.trim(), col = tr.querySelector('.kcol');

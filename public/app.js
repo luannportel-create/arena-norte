@@ -246,9 +246,13 @@ async function loadNews() {
     // Só fotos aparecem no site; a capa automática serve para a prévia no WhatsApp/Google
     const photo = n => n.image && !n.imageAuto && /^[a-f0-9]{24}$/.test(n.image) ? `/img/${n.image}.jpg` : '';
     $('news').innerHTML = news.slice(0, 6).map((n, i) => {
-      const ph = photo(n), top = i === 0;
-      return `<a class="nc${top ? ' feat' : ''}${ph ? ' ph' : ''}" href="/noticia/${encodeURIComponent(n.slug)}"${top && ph ? ` style="--img:url('${ph}')"` : ''}>
+      const ph = photo(n), top = i === 0, th = !ph && n.theme && /^#[0-9a-f]{6}$/i.test(n.theme.bg) ? n.theme : null;
+      const logo = th && /^https:\/\//.test(th.logo) ? th.logo : '';
+      const style = top && ph ? ` style="--img:url('${ph}')"` : th ? ` style="--club:${th.bg}"` : '';
+      return `<a class="nc${top ? ' feat' : ''}${ph ? ' ph' : ''}${th ? ' th' : ''}" href="/noticia/${encodeURIComponent(n.slug)}"${style}>
       ${ph && !top ? `<img src="${ph}" alt="" loading="lazy" width="1200" height="675">` : ''}
+      ${th && !top ? `<span class="cb2">${logo ? `<img src="${esc(logo)}" alt="" width="40" height="40" loading="lazy">` : ''}</span>` : ''}
+      ${th && top && logo ? `<img class="wm" src="${esc(logo)}" alt="" width="220" height="220">` : ''}
       ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<h3>${esc(n.title)}</h3>${top ? `<p>${esc(n.summary)}</p>` : n.summary && n.summary !== n.title ? `<p class="sum">${esc(n.summary)}</p>` : ''}<span class="meta">${esc(ago(n.publishedAt))}</span></a>`;
     }).join('');
     $('noticias').hidden = false;
