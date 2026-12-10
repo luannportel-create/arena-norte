@@ -102,9 +102,10 @@ export default async (req) => {
 
   // Imagem de capa (endereço nunca muda: cache de 1 ano)
   if (url.pathname.startsWith('/img/')) {
-    const buf = await images.load(url.pathname.slice(5).replace(/\.jpg$/, ''));
+    const buf = await images.load(url.pathname.slice(5).replace(/\.(jpg|png)$/, ''));
     if (!buf) return new Response('Not found', { status: 404 });
-    return new Response(buf, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable',
+    const isPng = new Uint8Array(buf, 0, 1)[0] === 0x89;
+    return new Response(buf, { headers: { 'content-type': isPng ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable',
       'netlify-cdn-cache-control': 'public, durable, s-maxage=31536000, immutable' } });
   }
 

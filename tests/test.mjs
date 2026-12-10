@@ -294,6 +294,12 @@ console.log('ok: todos os testes passaram');
   assert.equal((await clubs.page('remo')).club.color, '#1b2a4a');
   await clubs.page('remo');
   assert.equal(calls, 1, 'escudo lido uma vez só');
+  // escudo em alta do site para o Remo; escudo enviado no painel tem prioridade; cor continua vindo da API
+  assert.equal((await clubs.bySlug('remo')).logo, '/escudos/remo.png');
+  await clubs.save({ id: 5, crest: 'a'.repeat(24) });
+  assert.equal((await clubs.bySlug('remo')).logo, '/img/' + 'a'.repeat(24) + '.png');
+  await clubs.save({ id: 5, crest: '' });
+  assert.equal((await clubs.bySlug('remo')).logo, '/escudos/remo.png');
   console.log('ok: cor pelo escudo');
 }
 {

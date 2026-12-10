@@ -247,7 +247,7 @@ async function loadNews() {
     const photo = n => n.image && !n.imageAuto && /^[a-f0-9]{24}$/.test(n.image) ? `/img/${n.image}.jpg` : '';
     $('news').innerHTML = news.slice(0, 6).map((n, i) => {
       const ph = photo(n), top = i === 0, th = !ph && n.theme && /^#[0-9a-f]{6}$/i.test(n.theme.bg) ? n.theme : null;
-      const logo = th && /^https:\/\//.test(th.logo) ? th.logo : '';
+      const logo = th && /^(https:\/\/|\/(img|escudos)\/)/.test(th.logo) ? th.logo : '';
       const style = top && ph ? ` style="--img:url('${ph}')"` : th ? ` style="--club:${th.bg}"` : '';
       return `<a class="nc${top ? ' feat' : ''}${ph ? ' ph' : ''}${th ? ' th' : ''}" href="/noticia/${encodeURIComponent(n.slug)}"${style}>
       ${ph && !top ? `<img src="${ph}" alt="" loading="lazy" width="1200" height="675">` : ''}

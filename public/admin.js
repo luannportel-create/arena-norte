@@ -131,7 +131,9 @@ async function loadCrest(id) {
   if (!id) return null;
   if (crestFor === id) return crestImg;
   try {
-    const r = await fetch('/api/admin/logo?id=' + id, { headers: { authorization: 'Bearer ' + pw } });
+    // escudo próprio (enviado no painel ou do site) tem prioridade sobre o da API
+    const own = (typeof clubs !== 'undefined' ? clubs : []).find(c => String(c.id) === String(id))?.logo || '';
+    const r = own.startsWith('/') ? await fetch(own) : await fetch('/api/admin/logo?id=' + id, { headers: { authorization: 'Bearer ' + pw } });
     crestImg = r.ok ? await createImageBitmap(await r.blob()) : null;
   } catch { crestImg = null; }
   crestFor = id;
@@ -386,7 +388,7 @@ async function loadClubs() {
   setClubs(cur ? cur.clubs || [] : keep);
   $('kinfo').textContent = `${clubs.length} clubes · ${clubs.filter(c => c.hidden).length} ocultos`;
   $('ktb').innerHTML = clubs.length ? clubs.map(c => `<tr data-k="${esc(c.id)}">
-      <td>${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}</td>
+      <td class="kcr">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}<label class="kup">Trocar<input type="file" class="kfile" accept="image/png,image/webp,image/svg+xml" hidden></label>${c.crest ? '<button class="kdel" type="button">Voltar ao da API</button>' : ''}</td>
       <td><b>${esc(c.name)}</b><br><span class="hint">${esc(c.uf)} · <a href="/clube/${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">/clube/${esc(c.slug)}</a></span></td>
       <td><input type="checkbox" class="kshow" ${c.hidden ? '' : 'checked'} aria-label="Mostrar ${esc(c.name)}"></td>
       <td><input type="color" class="kcol" value="${esc(c.color || '#064e43')}" data-set="${c.color ? 1 : 0}" aria-label="Cor de ${esc(c.name)}"></td>
@@ -397,10 +399,12 @@ async function loadClubs() {
 }
 $('nclubs').addEventListener('change', () => { clubTouched = true; refreshAuto(); });
 $('ntitle').addEventListener('input', () => { if (!clubTouched && clubs.length) setClubs(suggest($('ntitle').value)); });
-async function saveClub(tr) {
+function rowState(tr) {
   const st = tr.querySelector('.kst').value.trim(), wk = tr.querySelector('.kwk').value.trim(), col = tr.querySelector('.kcol');
-  return (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ id: Number(tr.dataset.k), hidden: !tr.querySelector('.kshow').checked,
-    strong: st, weak: wk, reset: !st && !wk, color: col.dataset.set === '1' ? col.value : '' }) })).club;
+  return { id: Number(tr.dataset.k), hidden: !tr.querySelector('.kshow').checked, strong: st, weak: wk, reset: !st && !wk, color: col.dataset.set === '1' ? col.value : '' };
+}
+async function saveClub(tr) {
+  return (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify(rowState(tr)) })).club;
 }
 $('ktb').addEventListener('input', e => { if (e.target.classList.contains('kcol')) e.target.dataset.set = '1'; });
 $('ktb').addEventListener('click', async e => {
@@ -410,6 +414,37 @@ $('ktb').addEventListener('click', async e => {
   catch (err) { msg($('kmsg'), ERR[err.code] || 'Não foi possível salvar.', 'err'); }
   finally { b.disabled = false; }
 });
+// Escudo próprio: PNG/WebP/SVG com fundo transparente, reduzido a 256 px no navegador
+async function crestPng(file) {
+  let img;
+  try { img = await createImageBitmap(file); } catch {
+    img = new Image(); img.src = URL.createObjectURL(file); await img.decode().catch(() => { throw new Error('Formato não suportado. Envie PNG com fundo transparente.'); });
+  }
+  const s = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+  const corner = x.getImageData(0, 0, 1, 1).data[3];
+  return { blob: await new Promise(r => c.toBlob(r, 'image/png')), opaque: corner === 255 };
+}
+$('ktb').addEventListener('change', async e => {
+  if (!e.target.classList.contains('kfile')) return;
+  const tr = e.target.closest('tr'), f = e.target.files[0]; if (!f) return;
+  try {
+    const { blob, opaque } = await crestPng(f);
+    const r = await fetch('/api/admin/image', { method: 'POST', headers: { authorization: 'Bearer ' + pw, 'content-type': 'image/png' }, body: blob });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'Falha ao enviar o escudo.');
+    const club = (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ ...rowState(tr), crest: j.id }) })).club;
+    msg($('kmsg'), `${club.name}: escudo trocado.${opaque ? ' Atenção: a imagem parece ter fundo branco; prefira PNG com fundo transparente.' : ''} O site atualiza em até 2 minutos.`, opaque ? 'err' : 'ok');
+    crestFor = ''; loadClubs();
+  } catch (err) { msg($('kmsg'), err.message || 'Não foi possível trocar o escudo.', 'err'); }
+});
+$('ktb').addEventListener('click', async e => {
+  const b = e.target.closest('.kdel'); if (!b) return;
+  const tr = b.closest('tr');
+  try { const club = (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ ...rowState(tr), crest: '' }) })).club; msg($('kmsg'), `${club.name}: voltou ao escudo padrão.`, 'ok'); crestFor = ''; loadClubs(); }
+  catch (err) { msg($('kmsg'), ERR[err.code] || 'Não foi possível salvar.', 'err'); }
+});
+
 // Cor principal do escudo: ignora transparente, branco e cinza; pega a faixa de cor mais frequente
 async function crestColor(id) {
   const r = await fetch('/api/admin/logo?id=' + id, { headers: { authorization: 'Bearer ' + pw } });

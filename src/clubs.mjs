@@ -55,6 +55,11 @@ export function readable(color, bg) {
   return hex(c);
 }
 
+// Escudos em alta qualidade que vêm com o site (o editor pode trocar no painel)
+const STATIC_CREST = { 'PA:remo': '/escudos/remo.png' };
+const crestKey = (uf, name) => `${uf}:${String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()}`;
+export const okLogo = l => /^(https:\/\/|\/(img|escudos)\/)/.test(String(l || ''));
+
 // Cor de fundo (texto branco por cima) e escudo do clube para capas e cartões
 export function clubTheme(c) {
   if (!c) return null;
@@ -105,7 +110,8 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
       }
       const d = defaultAliases(t.apiName);
       return {
-        id: t.id, slug: r.slug, name: t.name || t.apiName, apiName: t.apiName, logo: t.logo, uf: c.uf,
+        id: t.id, slug: r.slug, name: t.name || t.apiName, apiName: t.apiName, uf: c.uf, apiLogo: t.logo, crest: r.crest || '',
+        logo: r.crest ? `/img/${r.crest}.png` : STATIC_CREST[crestKey(c.uf, t.apiName)] || t.logo,
         league: c.id, leagueName: c.name, leagueLogo: c.logo || '', hidden: !!r.hidden, color: r.color || '',
         strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak),
       };
@@ -129,6 +135,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     if (!r.slug) throw Object.assign(new Error('bad'), { code: 'invalid' });
     r.hidden = !!input.hidden;
     if (input.color !== undefined) { if (validColor(input.color)) r.color = input.color.toLowerCase(); else delete r.color; }
+    if (input.crest !== undefined) { if (/^[a-f0-9]{24}$/.test(String(input.crest))) r.crest = input.crest; else delete r.crest; }
     if (input.reset) { delete r.strong; delete r.weak; }
     else { r.strong = cleanList(input.strong); r.weak = cleanList(input.weak); }
     reg[id] = r;
@@ -141,10 +148,11 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
   async function autoColor(club) {
     const reg = await registry();
     const r = reg[club.id];
-    if (!r || r.color || r.colorTried || !club.logo) return club;
+    const src = /^https:\/\//.test(club.logo) ? club.logo : club.apiLogo;
+    if (!r || r.color || r.colorTried || !src) return club;
     r.colorTried = true;
     try {
-      const res = await fetchImpl(club.logo, { signal: AbortSignal.timeout(3000) });
+      const res = await fetchImpl(src, { signal: AbortSignal.timeout(3000) });
       if (res.ok) { const c = mainColor(decodePng(await res.arrayBuffer())); if (validColor(c)) r.color = c; }
     } catch {}
     if (store) try { await store.setJSON('clubs', reg); } catch {}
@@ -244,7 +252,7 @@ ${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading=
 <div class="cgrid"><div class="cmain">${own}${gi}${empty}</div><aside class="cside">${sec.join('')}</aside></div>
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>`;
-  return pageHtml({ title, desc, url, image: club.logo || `${origin}/og.jpg`, body,
+  return pageHtml({ title, desc, url, image: club.logo ? (club.logo.startsWith('/') ? origin + club.logo : club.logo) : `${origin}/og.jpg`, body,
     ld: { '@context': 'https://schema.org', '@type': 'SportsTeam', name: club.name, sport: 'Futebol', url, logo: club.logo || undefined } });
 }
 

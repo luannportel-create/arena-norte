@@ -121,7 +121,7 @@ export function articleHtml(n, origin, clubs = [], theme = null) {
   const photo = n.image && !n.imageAuto
     ? `<figure class="cover"><img src="/img/${esc(n.image)}.jpg" width="1200" height="675" alt="">${n.imageCredit ? `<figcaption>Foto: ${esc(n.imageCredit)}</figcaption>` : ''}</figure>`
     // Sem foto: faixa com a cor e o escudo do clube da matéria
-    : theme && /^#[0-9a-f]{6}$/i.test(theme.bg) ? `<div class="ahero" style="--club:${theme.bg}" aria-hidden="true">${/^https:\/\//.test(theme.logo) ? `<img src="${esc(theme.logo)}" alt="" width="160" height="160">` : ''}</div>` : '';
+    : theme && /^#[0-9a-f]{6}$/i.test(theme.bg) ? `<div class="ahero" style="--club:${theme.bg}" aria-hidden="true">${/^(https:\/\/|\/(img|escudos)\/)/.test(theme.logo) ? `<img src="${esc(theme.logo)}" alt="" width="160" height="160">` : ''}</div>` : '';
   const ld = JSON.stringify({ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: n.title, description: n.summary, image: [img],
     datePublished: new Date(n.publishedAt).toISOString(), dateModified: new Date(n.updatedAt).toISOString(),
     publisher: { '@type': 'Organization', name: 'Arena Norte' }, mainEntityOfPage: url }).replace(/</g, '\\u003c');
