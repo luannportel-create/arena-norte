@@ -274,11 +274,15 @@ function carousel(total) {
   box.querySelector('.next').addEventListener('click', () => { go(cur + 1); restart(); });
   dots.forEach((d, k) => d.addEventListener('click', () => { go(k); restart(); }));
   const stop = () => { clearInterval(timer); timer = null; };
-  const start = () => { if (reduce || timer) return; timer = setInterval(() => { if (!document.hidden) go(cur + 1); }, 7000); };
+  const start = () => { if (timer) return; timer = setInterval(() => { if (!document.hidden) go(cur + 1); }, 7000); };
   const restart = () => { stop(); start(); };
   box.addEventListener('mouseenter', stop); box.addEventListener('mouseleave', start);
-  box.addEventListener('focusin', stop); box.addEventListener('focusout', start);
+  // Pausa só para quem navega pelo teclado; clique em seta/bolinha não trava o giro
+  box.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) stop(); });
+  box.addEventListener('focusout', start);
+  // No celular: pausa enquanto o dedo está na tela e volta a girar logo depois
   track.addEventListener('touchstart', stop, { passive: true });
+  track.addEventListener('touchend', () => setTimeout(start, 3000), { passive: true });
   addEventListener('resize', () => go(cur, false));
   start();
 }
