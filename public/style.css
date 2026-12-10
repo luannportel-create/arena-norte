@@ -227,6 +227,7 @@ a.spon:hover{border-color:var(--g2);color:var(--g2)}
 /* Rodapé sempre no fim da tela, mesmo em páginas curtas */
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 body>footer{margin-top:auto}
+body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 
 /* Ranking CBF do Norte */
 .rk h2.hd{margin:28px 0 10px;font-size:24px}
@@ -242,7 +243,7 @@ body>footer{margin-top:auto}
 .rkt .nw{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--o)}
 /* Resumo nos cartões comuns (3 linhas) e data sempre no pé do cartão */
 .nc .sum{margin:0;font-size:14px;line-height:1.45;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.nc:not(.top) .meta{margin-top:auto;padding-top:4px}
+.nc:not(.feat) .meta{margin-top:auto;padding-top:4px}
 @media(max-width:600px){.nc.feat{padding:16px 18px}.nc.feat h3{font-size:22px}}
 /* Capa com a cor e o escudo do clube (notícias sem foto) */
 .nc.feat.th{position:relative;background:linear-gradient(135deg,var(--club) 0%,color-mix(in srgb,var(--club) 70%,#000) 100%);border-color:transparent}
@@ -257,3 +258,21 @@ body>footer{margin-top:auto}
 .ahero{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:16/5;border-radius:12px;margin:16px 0 20px;overflow:hidden;background:linear-gradient(135deg,var(--club),color-mix(in srgb,var(--club) 65%,#000))}
 .ahero img{width:auto;height:62%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
 .ahero::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.14),transparent 60%)}
+/* Carrossel de notícias: uma por vez */
+.car{position:relative}
+.ctrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:12px;overscroll-behavior-x:contain}
+.ctrack::-webkit-scrollbar{display:none}
+.ctrack>.nc.feat{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-height:300px;padding:28px 32px 46px;border-radius:12px}
+.ctrack>.nc.feat.ph{min-height:380px}
+.ctrack>.nc.feat h3{font-size:clamp(24px,3vw,38px);max-width:760px}
+.ctrack>.nc.feat p{max-width:680px;font-size:16px}
+.ctrack>.nc.feat.th .wm{width:300px;height:300px;right:24px;opacity:.2}
+.cnav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:26px;line-height:1;cursor:pointer;display:grid;place-items:center;padding-bottom:3px}
+.cnav:hover{background:rgba(0,0,0,.55)}
+.cnav.prev{left:10px}.cnav.next{right:10px}
+.cdots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;pointer-events:none}
+.cdots button{pointer-events:auto;width:9px;height:9px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.45);cursor:pointer;transition:width .2s}
+.cdots button[aria-selected="true"]{width:24px;border-radius:5px;background:#fff}
+@media(max-width:600px){.ctrack>.nc.feat{min-height:260px;padding:20px 20px 42px}.ctrack>.nc.feat.ph{min-height:320px}.cnav{display:none}.ctrack>.nc.feat.th .wm{width:170px;height:170px;right:-30px;opacity:.16}}
+@media(min-width:601px){.ctrack>.nc.feat{padding-inline:64px}}
+.ctrack>.nc.feat{justify-content:flex-end}.ctrack>.nc.feat>:first-child{margin-top:0}

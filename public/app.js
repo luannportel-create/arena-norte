@@ -245,18 +245,42 @@ async function loadNews() {
     if (!news.length) return;
     // Só fotos aparecem no site; a capa automática serve para a prévia no WhatsApp/Google
     const photo = n => n.image && !n.imageAuto && /^[a-f0-9]{24}$/.test(n.image) ? `/img/${n.image}.jpg` : '';
-    $('news').innerHTML = news.slice(0, 6).map((n, i) => {
-      const ph = photo(n), top = i === 0, th = !ph && n.theme && /^#[0-9a-f]{6}$/i.test(n.theme.bg) ? n.theme : null;
+    const list = news.slice(0, 6);
+    // Carrossel: uma notícia por vez, da mais recente para a mais antiga
+    $('news').className = 'car';
+    $('news').innerHTML = `<div class="ctrack" id="ctrack">${list.map((n, i) => {
+      const ph = photo(n), th = !ph && n.theme && /^#[0-9a-f]{6}$/i.test(n.theme.bg) ? n.theme : null;
       const logo = th && /^(https:\/\/|\/(img|escudos)\/)/.test(th.logo) ? th.logo : '';
-      const style = top && ph ? ` style="--img:url('${ph}')"` : th ? ` style="--club:${th.bg}"` : '';
-      return `<a class="nc${top ? ' feat' : ''}${ph ? ' ph' : ''}${th ? ' th' : ''}" href="/noticia/${encodeURIComponent(n.slug)}"${style}>
-      ${ph && !top ? `<img src="${ph}" alt="" loading="lazy" width="1200" height="675">` : ''}
-      ${th && !top ? `<span class="cb2">${logo ? `<img src="${esc(logo)}" alt="" width="40" height="40" loading="lazy">` : ''}</span>` : ''}
-      ${th && top && logo ? `<img class="wm" src="${esc(logo)}" alt="" width="220" height="220">` : ''}
-      ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<h3>${esc(n.title)}</h3>${top ? `<p>${esc(n.summary)}</p>` : n.summary && n.summary !== n.title ? `<p class="sum">${esc(n.summary)}</p>` : ''}<span class="meta">${esc(ago(n.publishedAt))}</span></a>`;
-    }).join('');
+      const style = ph ? ` style="--img:url('${ph}')"` : th ? ` style="--club:${th.bg}"` : '';
+      return `<a class="nc feat${ph ? ' ph' : ''}${th ? ' th' : ''}" href="/noticia/${encodeURIComponent(n.slug)}"${style} aria-roledescription="slide" aria-label="${i + 1} de ${list.length}"${i ? ' tabindex="-1"' : ''}>
+      ${logo ? `<img class="wm" src="${esc(logo)}" alt="" width="220" height="220"${i ? ' loading="lazy"' : ''}>` : ''}
+      ${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<h3>${esc(n.title)}</h3><p>${esc(n.summary)}</p><span class="meta">${esc(ago(n.publishedAt))}</span></a>`;
+    }).join('')}</div>${list.length > 1 ? `<button class="cnav prev" type="button" aria-label="Notícia anterior">‹</button><button class="cnav next" type="button" aria-label="Próxima notícia">›</button>
+    <div class="cdots" role="tablist" aria-label="Escolher notícia">${list.map((_, i) => `<button type="button" role="tab" aria-label="Notícia ${i + 1}"${i ? '' : ' aria-selected="true"'}></button>`).join('')}</div>` : ''}`;
     $('noticias').hidden = false;
+    if (list.length > 1) carousel(list.length);
   } catch {}
+}
+function carousel(total) {
+  const track = $('ctrack'), box = $('news'), dots = [...box.querySelectorAll('.cdots button')];
+  let cur = 0, timer = null;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const go = (i, smooth = true) => { cur = (i + total) % total; track.scrollTo({ left: cur * track.clientWidth, behavior: smooth && !reduce ? 'smooth' : 'auto' }); };
+  const mark = () => { const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)); cur = i;
+    dots.forEach((d, k) => d.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+    [...track.children].forEach((c, k) => c.tabIndex = k === i ? 0 : -1); };
+  let t; track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(mark, 80); }, { passive: true });
+  box.querySelector('.prev').addEventListener('click', () => { go(cur - 1); restart(); });
+  box.querySelector('.next').addEventListener('click', () => { go(cur + 1); restart(); });
+  dots.forEach((d, k) => d.addEventListener('click', () => { go(k); restart(); }));
+  const stop = () => { clearInterval(timer); timer = null; };
+  const start = () => { if (reduce || timer) return; timer = setInterval(() => { if (!document.hidden) go(cur + 1); }, 7000); };
+  const restart = () => { stop(); start(); };
+  box.addEventListener('mouseenter', stop); box.addEventListener('mouseleave', start);
+  box.addEventListener('focusin', stop); box.addEventListener('focusout', start);
+  track.addEventListener('touchstart', stop, { passive: true });
+  addEventListener('resize', () => go(cur, false));
+  start();
 }
 
 // Giro do Norte: manchetes de outros sites, com link para a fonte
