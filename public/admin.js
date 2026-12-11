@@ -388,7 +388,7 @@ async function loadClubs() {
   setClubs(cur ? cur.clubs || [] : keep);
   $('kinfo').textContent = `${clubs.length} clubes · ${clubs.filter(c => c.hidden).length} ocultos`;
   $('ktb').innerHTML = clubs.length ? clubs.map(c => `<tr data-k="${esc(c.id)}">
-      <td class="kcr">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}<label class="kup">Trocar<input type="file" class="kfile" accept="image/png,image/webp,image/svg+xml" hidden></label>${c.crest ? '<button class="kdel" type="button">Voltar ao da API</button>' : ''}</td>
+      <td class="kcr">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}<label class="kup">Trocar<input type="file" class="kfile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>${c.crest ? '<button class="kdel" type="button">Voltar ao da API</button>' : ''}</td>
       <td><b>${esc(c.name)}</b><br><span class="hint">${esc(c.uf)} · <a href="/clube/${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">/clube/${esc(c.slug)}</a></span></td>
       <td><input type="checkbox" class="kshow" ${c.hidden ? '' : 'checked'} aria-label="Mostrar ${esc(c.name)}"></td>
       <td><input type="color" class="kcol" value="${esc(c.color || '#064e43')}" data-set="${c.color ? 1 : 0}" aria-label="Cor de ${esc(c.name)}"></td>
@@ -418,23 +418,38 @@ $('ktb').addEventListener('click', async e => {
 async function crestPng(file) {
   let img;
   try { img = await createImageBitmap(file); } catch {
-    img = new Image(); img.src = URL.createObjectURL(file); await img.decode().catch(() => { throw new Error('Formato não suportado. Envie PNG com fundo transparente.'); });
+    img = new Image(); img.src = URL.createObjectURL(file); await img.decode().catch(() => { throw new Error('Formato não suportado. Envie PNG ou JPG.'); });
   }
   const s = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
-  const corner = x.getImageData(0, 0, 1, 1).data[3];
-  return { blob: await new Promise(r => c.toBlob(r, 'image/png')), opaque: corner === 255 };
+  const d = x.getImageData(0, 0, c.width, c.height), px = d.data, W = c.width, H = c.height;
+  let cleaned = false;
+  // Fundo branco (JPG): apaga o branco que encosta na borda, sem tocar no branco de dentro do escudo
+  if (px[3] === 255) {
+    const seen = new Uint8Array(W * H), st = [];
+    for (let i = 0; i < W; i++) st.push(i, i + (H - 1) * W);
+    for (let j = 0; j < H; j++) st.push(j * W, j * W + W - 1);
+    while (st.length) {
+      const k = st.pop(); if (seen[k]) continue; seen[k] = 1;
+      const o = k * 4; if (px[o] < 235 || px[o + 1] < 235 || px[o + 2] < 235) continue;
+      px[o + 3] = 0; cleaned = true;
+      const xx = k % W;
+      if (xx > 0) st.push(k - 1); if (xx < W - 1) st.push(k + 1); if (k >= W) st.push(k - W); if (k < W * (H - 1)) st.push(k + W);
+    }
+    x.putImageData(d, 0, 0);
+  }
+  return { blob: await new Promise(r => c.toBlob(r, 'image/png')), opaque: px[3] === 255 && !cleaned, cleaned };
 }
 $('ktb').addEventListener('change', async e => {
   if (!e.target.classList.contains('kfile')) return;
   const tr = e.target.closest('tr'), f = e.target.files[0]; if (!f) return;
   try {
-    const { blob, opaque } = await crestPng(f);
+    const { blob, opaque, cleaned } = await crestPng(f);
     const r = await fetch('/api/admin/image', { method: 'POST', headers: { authorization: 'Bearer ' + pw, 'content-type': 'image/png' }, body: blob });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'Falha ao enviar o escudo.');
     const club = (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ ...rowState(tr), crest: j.id }) })).club;
-    msg($('kmsg'), `${club.name}: escudo trocado.${opaque ? ' Atenção: a imagem parece ter fundo branco; prefira PNG com fundo transparente.' : ''} O site atualiza em até 2 minutos.`, opaque ? 'err' : 'ok');
+    msg($('kmsg'), `${club.name}: escudo trocado.${cleaned ? ' Fundo branco removido automaticamente.' : ''}${opaque ? ' Atenção: a imagem parece ter fundo branco; prefira PNG com fundo transparente.' : ''} O site atualiza em até 2 minutos.`, opaque ? 'err' : 'ok');
     crestFor = ''; loadClubs();
   } catch (err) { msg($('kmsg'), err.message || 'Não foi possível trocar o escudo.', 'err'); }
 });

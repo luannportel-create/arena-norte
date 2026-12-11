@@ -56,7 +56,7 @@ export function readable(color, bg) {
 }
 
 // Escudos em alta qualidade que vêm com o site (o editor pode trocar no painel)
-const STATIC_CREST = { 'PA:remo': '/escudos/remo.png' };
+const STATIC_CREST = { 'PA:remo': '/escudos/remo.png', 'RR:bare': '/escudos/bare.png' };
 const crestKey = (uf, name) => `${uf}:${String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()}`;
 export const okLogo = l => /^(https:\/\/|\/(img|escudos)\/)/.test(String(l || ''));
 
