@@ -239,9 +239,11 @@ const ago = ms => {
   if (m < 1440) return `Há ${Math.round(m / 60)} h`;
   return new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: 'short' }).format(new Date(ms));
 };
-async function loadNews() {
+async function loadNews(tries = 2) {
   try {
-    const { news } = await get('/api/news');
+    let news;
+    try { ({ news } = await get('/api/news')); }
+    catch (e) { if (tries > 1) { setTimeout(() => loadNews(tries - 1), 4000); return; } throw e; }
     if (!news.length) return;
     // Só fotos aparecem no site; a capa automática serve para a prévia no WhatsApp/Google
     const photo = n => n.image && !n.imageAuto && /^[a-f0-9]{24}$/.test(n.image) ? `/img/${n.image}.jpg` : '';

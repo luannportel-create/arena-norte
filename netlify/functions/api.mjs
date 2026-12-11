@@ -132,8 +132,10 @@ export default async (req) => {
       // Tema do clube (cor e escudo) para as notícias sem foto
       const list = (await news.published(20)).map(({ body, ...n }) => n);
       const ids = [...new Set(list.flatMap(n => [Number(n.coverTeam) || 0, ...n.clubs]).filter(Boolean))];
-      const byId = new Map((await clubs.byIds(ids)).map(c => [c.id, c]));
-      return reply({ news: list.map(n => ({ ...n, theme: clubTheme(byId.get(Number(n.coverTeam)) || n.clubs.map(id => byId.get(id)).find(Boolean)) })) }, 200, 60);
+      // as notícias nunca esperam pela API de futebol: sem a lista de clubes em 2,5 s, saem sem a cor do clube
+      const found = await Promise.race([clubs.byIds(ids).catch(() => []), new Promise(r => setTimeout(() => r(null), 2500))]);
+      const byId = new Map((found || []).map(c => [c.id, c]));
+      return reply({ news: list.map(n => ({ ...n, theme: clubTheme(byId.get(Number(n.coverTeam)) || n.clubs.map(id => byId.get(id)).find(Boolean)) })) }, 200, found ? 60 : 15);
     }
     if (route === 'feed') {
       return reply(await feeds.list({ uf: url.searchParams.get('uf') || '' }), 200, 300);
