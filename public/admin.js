@@ -554,4 +554,14 @@ async function sendRanking(dry) {
 }
 $('rcheck').addEventListener('click', () => sendRanking(true));
 $('rsave').addEventListener('click', () => { if (confirm('Publicar o ranking no site? Confira antes contra o documento oficial da CBF.')) sendRanking(false); });
+// Clube fora da lista da API (ex.: time que não jogou o estadual da temporada da API)
+$('kadd').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const club = (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify({ create: { name: $('kname').value, uf: $('kuf').value } }) })).club;
+    $('kname').value = '';
+    msg($('kaddmsg'), `${club.name} adicionado. Agora ele aparece em "Clubes da matéria" e na página Clubes. Use "Trocar" na linha dele para pôr o escudo.`, 'ok');
+    crestFor = ''; loadClubs();
+  } catch (err) { msg($('kaddmsg'), err.message && err.message !== 'invalid' ? err.message : 'Não foi possível adicionar o clube.', 'err'); }
+});
 }

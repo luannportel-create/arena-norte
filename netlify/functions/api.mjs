@@ -182,8 +182,8 @@ export default async (req) => {
       if (a === 'feed' && req.method === 'POST') { const b = await req.json(); await feeds.setHidden(b.id, !!b.hidden); return reply({ ok: true }, 200); }
       if (a === 'clubs' && req.method === 'GET') return reply({ clubs: await clubs.list({ fresh: true }) }, 200);
       if (a === 'clubs' && req.method === 'POST') {
-        try { return reply({ club: await clubs.save(await req.json()) }, 200); }
-        catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid' }, 400); throw e; }
+        try { const b = await req.json(); return reply({ club: b?.create ? await clubs.create(b.create) : await clubs.save(b) }, 200); }
+        catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message === 'bad' ? '' : e.message }, 400); throw e; }
       }
       if (a === 'round') {
         // Sem rodada: lista as rodadas. Com rodada: devolve o rascunho da matéria (não salva nada)

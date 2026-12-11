@@ -147,6 +147,11 @@
       <b>Do estado</b>: só valem em manchete do mesmo estado, para nomes que também são palavra comum (ex.: Remo, Nacional). Deixe os dois em branco e salve para voltar ao padrão.</p>
       <div class="row"><p class="hint" id="kinfo"></p><button class="btn ghost" id="kdetect" type="button">Detectar cores pelos escudos</button></div>
       <p class="hint">Cor: usada nos títulos da página do clube. "Detectar" pega a cor principal do escudo dos clubes ainda sem cor; ajuste à mão se precisar. O site escurece a cor automaticamente quando ela ficaria ilegível (ex.: amarelo).</p>
+      <form class="kadd" id="kadd"><label for="kname">Clube que não está na lista</label>
+        <input id="kname" maxlength="40" placeholder="Ex.: Baré" required>
+        <select id="kuf" aria-label="Estado"><option value="AC">AC</option><option value="AP">AP</option><option value="AM">AM</option><option value="PA">PA</option><option value="RO">RO</option><option value="RR" selected>RR</option><option value="TO">TO</option></select>
+        <button class="btn" type="submit">Adicionar clube</button></form>
+      <p class="msg" id="kaddmsg" role="status"></p>
       <div class="scroll"><table class="ct kt"><thead><tr><th>Escudo</th><th>Clube</th><th>Mostrar</th><th>Cor</th><th>Apelidos fortes</th><th>Apelidos do estado</th><th></th></tr></thead><tbody id="ktb"></tbody></table></div>
       <p class="msg" id="kmsg" role="status"></p>
     </section>

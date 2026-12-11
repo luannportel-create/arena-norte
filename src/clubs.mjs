@@ -100,7 +100,14 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     // endereço fixo por clube: definido na primeira vez e guardado (link não muda se o nome for corrigido)
     const used = new Set(Object.values(reg).map(r => r.slug));
     let changed = false;
-    const clubs = out.map(({ t, c }) => {
+    // Clubes cadastrados à mão pelo editor (fora da lista da API, ex.: Baré)
+    const stateComp = uf => comps.find(x => x.kind === 'state' && x.uf === uf) || null;
+    for (const [id, r] of Object.entries(reg)) {
+      if (!r.manual || !ufs.includes(r.manual.uf)) continue;
+      const c = stateComp(r.manual.uf) || { id: null, uf: r.manual.uf, name: '', logo: '' };
+      out.push({ t: { id: Number(id), apiName: r.manual.name, name: r.manual.name, logo: '' }, c, manual: true });
+    }
+    const clubs = out.map(({ t, c, manual }) => {
       const r = reg[t.id] || {};
       if (!r.slug) {
         let base = slugify(t.name || t.apiName), slug = base;
@@ -113,7 +120,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
         id: t.id, slug: r.slug, name: t.name || t.apiName, apiName: t.apiName, uf: c.uf, apiLogo: t.logo, crest: r.crest || '',
         logo: r.crest ? `/img/${r.crest}.png` : STATIC_CREST[crestKey(c.uf, t.apiName)] || t.logo,
         league: c.id, leagueName: c.name, leagueLogo: c.logo || '', hidden: !!r.hidden, color: r.color || '',
-        strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak),
+        strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak), manual: !!manual,
       };
     }).sort((a, b) => CLUB_UFS.indexOf(a.uf) - CLUB_UFS.indexOf(b.uf) || a.name.localeCompare(b.name, 'pt-BR'));
     if (changed && store) try { await store.setJSON('clubs', reg); } catch {}
@@ -144,6 +151,25 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     return (await list({ fresh: true })).find(c => c.id === id);
   }
 
+  // Cadastra um clube que não veio da API. Id alto para nunca bater com id da API.
+  async function create(input) {
+    const name = String(input?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40), uf = String(input?.uf ?? '').toUpperCase();
+    if (name.length < 2 || !CLUB_UFS.includes(uf)) throw Object.assign(new Error('Informe o nome do clube e o estado.'), { code: 'invalid' });
+    const all = await list({ fresh: true });
+    const dup = all.find(c => c.uf === uf && norm(c.name) === norm(name));
+    if (dup) throw Object.assign(new Error(`${dup.name} já está na lista${dup.hidden ? ' (escondido: marque "Mostrar")' : ''}.`), { code: 'invalid' });
+    const reg = await registry();
+    const id = Math.max(900000000, ...Object.keys(reg).map(Number).filter(n => n >= 900000000)) + 1;
+    const used = new Set(Object.values(reg).map(r => r.slug));
+    let base = slugify(name), slug = base;
+    if (used.has(slug)) slug = `${base}-${uf.toLowerCase()}`;
+    for (let i = 2; used.has(slug); i++) slug = `${base}-${i}`;
+    reg[id] = { slug, manual: { name, uf } };
+    if (store) await store.setJSON('clubs', reg);
+    mem = null;
+    return (await list({ fresh: true })).find(c => c.id === id);
+  }
+
   // Sem cor definida: tenta uma vez a cor principal do escudo e guarda (o editor pode trocar no painel)
   async function autoColor(club) {
     const reg = await registry();
@@ -167,7 +193,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     if (!club.color) club = await autoColor(club);
     const t = now() / 1000;
     const [games, table, own, giro] = await Promise.all([
-      core.leagueGames(club.league).then(r => {
+      !club.league ? null : core.leagueGames(club.league).then(r => {
         const mine = r.games.filter(g => g.home.id === club.id || g.away.id === club.id);
         return {
           season: r.season, fallback: r.fallback, comp: r.comp.name,
@@ -175,7 +201,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
           next: mine.filter(g => !FINISHED.has(g.status) && !OFF.has(g.status) && g.ts > t - 3 * 3600).sort((a, b) => a.ts - b.ts).slice(0, 5),
         };
       }).catch(() => null),
-      core.standings(club.league).then(r => {
+      !club.league ? null : core.standings(club.league).then(r => {
         for (const g of r.groups) {
           const row = g.rows.find(x => x.team.id === club.id);
           if (row) return { group: g.name, row, size: g.rows.length, season: r.season };
@@ -188,7 +214,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     return { club, games, table, news: own, giro };
   }
 
-  return { list, visible, bySlug, byIds, save, page };
+  return { list, visible, bySlug, byIds, save, create, page };
 }
 
 // ---------- HTML ----------
