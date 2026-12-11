@@ -141,6 +141,11 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
     const r = reg[id] || {};
     if (!r.slug) throw Object.assign(new Error('bad'), { code: 'invalid' });
     r.hidden = !!input.hidden;
+    // clube cadastrado à mão: o nome pode ser corrigido (o endereço continua o mesmo)
+    if (r.manual && input.name !== undefined) {
+      const name = String(input.name).replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (name.length >= 2) r.manual = { ...r.manual, name };
+    }
     if (input.color !== undefined) { if (validColor(input.color)) r.color = input.color.toLowerCase(); else delete r.color; }
     if (input.crest !== undefined) { if (/^[a-f0-9]{24}$/.test(String(input.crest))) r.crest = input.crest; else delete r.crest; }
     if (input.reset) { delete r.strong; delete r.weak; }

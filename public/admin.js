@@ -245,7 +245,10 @@ async function loadCrestTeams(team) {
   if (!lg) { $('cteam').innerHTML = ''; return refreshAuto(); }
   try {
     const t = await call('/api/admin/teams?league=' + lg);
-    $('cteam').innerHTML = '<option value="">Escolha o clube</option>' + t.teams.map(x => `<option value="${esc(x.id)}">${esc(x.name || x.apiName)}</option>`).join('');
+    // inclui os clubes cadastrados à mão no painel (ex.: Baré), que não vêm da API
+    const extra = (clubs || []).filter(c => c.manual && !c.hidden && String(c.league) === String(lg) && !t.teams.some(x => x.id === c.id));
+    const all = [...t.teams.map(x => ({ id: x.id, name: x.name || x.apiName })), ...extra].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    $('cteam').innerHTML = '<option value="">Escolha o clube</option>' + all.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
     if (team) $('cteam').value = String(team);
   } catch (e) { $('cteam').innerHTML = `<option value="">${esc(ERR[e.code] || 'Erro ao carregar clubes')}</option>`; }
   refreshAuto();
@@ -388,8 +391,8 @@ async function loadClubs() {
   setClubs(cur ? cur.clubs || [] : keep);
   $('kinfo').textContent = `${clubs.length} clubes · ${clubs.filter(c => c.hidden).length} ocultos`;
   $('ktb').innerHTML = clubs.length ? clubs.map(c => `<tr data-k="${esc(c.id)}">
-      <td class="kcr">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}<label class="kup">Trocar<input type="file" class="kfile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>${c.crest ? '<button class="kdel" type="button">Voltar ao da API</button>' : ''}</td>
-      <td><b>${esc(c.name)}</b><br><span class="hint">${esc(c.uf)} · <a href="/clube/${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">/clube/${esc(c.slug)}</a></span></td>
+      <td class="kcr">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : ''}<label class="kup">Trocar<input type="file" class="kfile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>${c.crest ? `<button class="kdel" type="button">${c.manual ? 'Voltar ao padrão' : 'Voltar ao da API'}</button>` : ''}</td>
+      <td>${c.manual ? `<input class="kname" value="${esc(c.name)}" maxlength="40" aria-label="Nome do clube">` : `<b>${esc(c.name)}</b>`}<br><span class="hint">${esc(c.uf)} · <a href="/clube/${encodeURIComponent(c.slug)}" target="_blank" rel="noopener">/clube/${esc(c.slug)}</a></span></td>
       <td><input type="checkbox" class="kshow" ${c.hidden ? '' : 'checked'} aria-label="Mostrar ${esc(c.name)}"></td>
       <td><input type="color" class="kcol" value="${esc(c.color || '#064e43')}" data-set="${c.color ? 1 : 0}" aria-label="Cor de ${esc(c.name)}"></td>
       <td><input class="kst" value="${esc(c.strong.join(', '))}" maxlength="300" aria-label="Apelidos fortes de ${esc(c.name)}"></td>
@@ -401,7 +404,8 @@ $('nclubs').addEventListener('change', () => { clubTouched = true; refreshAuto()
 $('ntitle').addEventListener('input', () => { if (!clubTouched && clubs.length) setClubs(suggest($('ntitle').value)); });
 function rowState(tr) {
   const st = tr.querySelector('.kst').value.trim(), wk = tr.querySelector('.kwk').value.trim(), col = tr.querySelector('.kcol');
-  return { id: Number(tr.dataset.k), hidden: !tr.querySelector('.kshow').checked, strong: st, weak: wk, reset: !st && !wk, color: col.dataset.set === '1' ? col.value : '' };
+  const nm = tr.querySelector('.kname');
+  return { id: Number(tr.dataset.k), ...(nm ? { name: nm.value } : {}), hidden: !tr.querySelector('.kshow').checked, strong: st, weak: wk, reset: !st && !wk, color: col.dataset.set === '1' ? col.value : '' };
 }
 async function saveClub(tr) {
   return (await call('/api/admin/clubs', { method: 'POST', body: JSON.stringify(rowState(tr)) })).club;
