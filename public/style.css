@@ -266,6 +266,7 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 .ctrack>.nc.feat.ph{min-height:380px;background:linear-gradient(90deg,#0b1210 0%,#0b1210 33%,rgba(11,18,16,.6) 45%,rgba(11,18,16,0) 62%),var(--img) right center/auto 100% no-repeat,#0b1210}
 .ctrack>.nc.feat.ph h3{text-shadow:0 2px 12px rgba(0,0,0,.45)}
 @media(min-width:601px){.ctrack>.nc.feat.ph h3,.ctrack>.nc.feat.ph p{max-width:56%}}
+@media(min-width:601px){.ctrack>.nc.feat.th h3,.ctrack>.nc.feat.th p{max-width:calc(100% - 300px)}}
 .ctrack>.nc.feat h3{font-size:clamp(24px,3vw,38px);max-width:760px}
 .ctrack>.nc.feat p{max-width:680px;font-size:16px}
 .ctrack>.nc.feat.th .wm{width:300px;height:300px;right:24px;opacity:.2}
