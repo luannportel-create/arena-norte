@@ -263,7 +263,8 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 .ctrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:12px;overscroll-behavior-x:contain}
 .ctrack::-webkit-scrollbar{display:none}
 .ctrack>.nc.feat{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-height:300px;padding:28px 32px 46px;border-radius:12px}
-.ctrack>.nc.feat.ph{min-height:380px}
+.ctrack>.nc.feat.ph{min-height:420px;background:linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.42) 40%,rgba(0,0,0,0) 72%),linear-gradient(0deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,0) 55%),var(--img) center 30%/cover}
+.ctrack>.nc.feat.ph h3{text-shadow:0 2px 12px rgba(0,0,0,.45)}
 .ctrack>.nc.feat h3{font-size:clamp(24px,3vw,38px);max-width:760px}
 .ctrack>.nc.feat p{max-width:680px;font-size:16px}
 .ctrack>.nc.feat.th .wm{width:300px;height:300px;right:24px;opacity:.2}
@@ -273,6 +274,6 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 .cdots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;pointer-events:none}
 .cdots button{pointer-events:auto;width:9px;height:9px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.45);cursor:pointer;transition:width .2s}
 .cdots button[aria-selected="true"]{width:24px;border-radius:5px;background:#fff}
-@media(max-width:600px){.ctrack>.nc.feat{min-height:260px;padding:20px 20px 42px}.ctrack>.nc.feat.ph{min-height:320px}.cnav{display:none}.ctrack>.nc.feat.th .wm{width:170px;height:170px;right:-30px;opacity:.16}}
+@media(max-width:600px){.ctrack>.nc.feat{min-height:260px;padding:20px 20px 42px}.ctrack>.nc.feat.ph{min-height:340px;background:linear-gradient(0deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.5) 45%,rgba(0,0,0,.05) 80%),var(--img) center 30%/cover}.cnav{display:none}.ctrack>.nc.feat.th .wm{width:170px;height:170px;right:-30px;opacity:.16}}
 @media(min-width:601px){.ctrack>.nc.feat{padding-inline:64px}}
 .ctrack>.nc.feat{justify-content:flex-end}.ctrack>.nc.feat>:first-child{margin-top:0}
