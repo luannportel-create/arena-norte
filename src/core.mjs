@@ -256,7 +256,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
 
   // Jogos da competição na temporada (cache persistente: temporada encerrada não muda)
   async function leagueFixtures(c, yr, meta = null) {
-    const k = `fx:${c.id}:${yr}`;
+    const k = `fx2:${c.id}:${yr}`; // fx2: inclui placar dos pênaltis
     const hit = await sget(k);
     if (hit) return hit;
     let data;
@@ -273,6 +273,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
       home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo },
       away: { id: f.teams.away.id, name: f.teams.away.name, logo: f.teams.away.logo },
       gh: f.goals?.home ?? null, ga: f.goals?.away ?? null,
+      ...(f.score?.penalty?.home != null ? { pen: [f.score.penalty.home, f.score.penalty.away] } : {}),
       venue: f.fixture.venue?.name || null, city: f.fixture.venue?.city || null,
     }));
     const past = yr < Number(todayIn().slice(0, 4));
@@ -338,7 +339,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
           computed = true;
         }
         knockout = games.filter(g => isKO(g.round)).sort((a, b) => a.ts - b.ts).map(g => ({
-          round: g.round, status: g.status, date: new Date(g.ts * 1000).toISOString(), home: team(g.home, north), away: team(g.away, north), gh: g.gh, ga: g.ga,
+          round: g.round, status: g.status, date: new Date(g.ts * 1000).toISOString(), home: team(g.home, north), away: team(g.away, north), gh: g.gh, ga: g.ga, pen: g.pen || null,
         }));
       } catch (e) {
         if (e.code === 'rate_limit' && !groups.length) throw e;

@@ -289,3 +289,16 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 @media(min-width:601px){.ctrack>.nc.feat{padding-inline:64px}}
 .ctrack>.nc.feat{justify-content:flex-end}.ctrack>.nc.feat>:first-child{margin-top:0}
 @media(max-width:600px){.rkt th{font-size:10px;letter-spacing:0;padding-inline:2px}}
+
+/* Mata-mata compacto (copas): um jogo por linha */
+.kl{padding:4px 0}
+.kr{display:grid;grid-template-columns:58px minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}
+.kl .kr:first-child{border-top:0}
+.kr .ks{font-size:11px;color:var(--mut);white-space:nowrap}
+.kr .kh2,.kr .ka{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kr .kh2{justify-content:flex-end;text-align:right}
+.kr .win{font-weight:700}
+.kr .kp{font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 2px}
+.kr img{flex:none}
+@media(max-width:600px){.kr{grid-template-columns:44px minmax(0,1fr) auto minmax(0,1fr);gap:6px;padding:8px;font-size:13px}}
+.kr .kn{overflow:hidden;text-overflow:ellipsis}

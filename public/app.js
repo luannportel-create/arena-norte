@@ -31,7 +31,7 @@ const MSG = {
   network: 'Os dados estão temporariamente indisponíveis. Tente novamente em alguns minutos.',
 };
 const ptName = n => String(n ?? '').replace(/^Serie /, 'Série ').replace('Copa Do Brasil', 'Copa do Brasil');
-const ptGroup = g => String(g ?? '').replace(/(\d+)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/\bPhase\b/i, 'fase').replace(/\bGroup\b/i, 'Grupo').replace(/\bFinal Stage\b/i, 'Fase final');
+const ptGroup = g => String(g ?? '').replace(/^(\d+)(st|nd|rd|th) Round$/i, '$1ª fase').replace(/^Preliminary Round$/i, 'Preliminar').replace(/(\d+)(st|nd|rd|th) Phase/i, '$1ª fase').replace(/\bPhase\b/i, 'fase').replace(/\bGroup\b/i, 'Grupo').replace(/\bFinal Stage\b/i, 'Fase final');
 const errText = e => {
   const d = e?.detail;
   const txt = d && typeof d === 'object' ? Object.values(d).join(' ') : String(d ?? '');
@@ -159,6 +159,13 @@ async function loadStand() {
           <div class="sc s"><span>${esc(g.gh ?? '-')}</span><span>${esc(g.ga ?? '-')}</span></div></div>`;
       }).join('');
     };
+    const SHORT = r => ({ 'Quartas de final': 'Quartas', 'Oitavas de final': 'Oitavas' })[ROUND(r)] || ROUND(r);
+    const krow = g => {
+      const pw = g.pen ? (g.pen[0] > g.pen[1] ? 'h' : 'a') : (g.gh > g.ga ? 'h' : g.ga > g.gh ? 'a' : '');
+      const st = g.pen ? `pên. ${esc(g.pen[0])}–${esc(g.pen[1])}` : esc(status(g).t);
+      return `<div class="kr"><span class="ks">${st}</span><span class="kh2${pw === 'h' ? ' win' : ''}"><span class="kn">${esc(g.home.name)}</span>${logo(g.home.logo)}</span>` +
+        `<b class="kp">${esc(g.gh ?? '-')} × ${esc(g.ga ?? '-')}</b><span class="ka${pw === 'a' ? ' win' : ''}">${logo(g.away.logo)}<span class="kn">${esc(g.away.name)}</span></span></div>`;
+    };
     const views = [], ko = d.knockout || [];
     const phases = d.computed && d.groups.every(g => /: classificação geral$/.test(g.name));
     if (phases) {
@@ -175,8 +182,14 @@ async function loadStand() {
       const rest = ko.filter(g => !used.has(g));
       if (rest.length) views.push({ label: 'Mata-mata', html: koHtml(rest) });
     } else {
+      if (!d.groups.length && ko.length) {
+        // Copa só de mata-mata: uma aba por fase, a mais recente primeiro, um jogo por linha
+        const rounds = [];
+        for (const g of ko) { let r = rounds.find(x => x.round === g.round); if (!r) rounds.push(r = { round: g.round, games: [] }); r.games.push(g); }
+        for (const r of rounds.reverse()) views.push({ label: SHORT(r.round), html: `<div class="kl">${r.games.map(krow).join('')}</div>` });
+      }
       if (d.groups.length) views.push({ label: 'Classificação', html: d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') + table(gr)).join('') });
-      if (ko.length) views.unshift({ label: 'Mata-mata', html: koHtml(ko) }); // fase decisiva primeiro
+      if (ko.length && d.groups.length) views.unshift({ label: 'Mata-mata', html: koHtml(ko) }); // fase decisiva primeiro
     }
     const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
       (d.comp.kind === 'national' ? '<span><i style="background:var(--hl);outline:1px solid var(--line)"></i>Clube do Norte</span>' : '');
