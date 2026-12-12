@@ -53,7 +53,9 @@ export default async (req) => {
 
   // Página pública da notícia (HTML pronto para Google e WhatsApp)
   if (url.pathname === '/noticias' || url.pathname === '/noticias/') {
-    return new Response(listHtml(await news.published(5000), url.origin, Number(url.searchParams.get('p')) || 1), { headers: {
+    const all = await news.published(5000), pg = Number(url.searchParams.get('p')) || 1;
+    const themeOf = await themesFor(all.slice((Math.max(1, pg) - 1) * 20, Math.max(1, pg) * 20));
+    return new Response(listHtml(all, url.origin, pg, 20, themeOf), { headers: {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
   }
@@ -131,11 +133,8 @@ export default async (req) => {
     if (route === 'news') {
       // Tema do clube (cor e escudo) para as notícias sem foto
       const list = (await news.published(20)).map(({ body, ...n }) => n);
-      const ids = [...new Set(list.flatMap(n => [Number(n.coverTeam) || 0, ...n.clubs]).filter(Boolean))];
-      // as notícias nunca esperam pela API de futebol: sem a lista de clubes em 2,5 s, saem sem a cor do clube
-      const found = await Promise.race([clubs.byIds(ids).catch(() => []), new Promise(r => setTimeout(() => r(null), 2500))]);
-      const byId = new Map((found || []).map(c => [c.id, c]));
-      return reply({ news: list.map(n => ({ ...n, theme: clubTheme(byId.get(Number(n.coverTeam)) || n.clubs.map(id => byId.get(id)).find(Boolean)) })) }, 200, found ? 60 : 15);
+      const themeOf = await themesFor(list);
+      return reply({ news: list.map(n => ({ ...n, theme: themeOf(n) })) }, 200, themeOf.ok ? 60 : 15);
     }
     if (route === 'feed') {
       return reply(await feeds.list({ uf: url.searchParams.get('uf') || '' }), 200, 300);
@@ -212,5 +211,16 @@ export default async (req) => {
     return reply({ error: 'internal' }, 500);
   }
 };
+
+// Tema (cor e escudo) do clube de cada matéria. Nunca espera pela API de futebol:
+// sem a lista de clubes em 2,5 s, as matérias saem sem a cor do clube (ok = false).
+async function themesFor(list) {
+  const ids = [...new Set(list.flatMap(n => [Number(n.coverTeam) || 0, ...(n.clubs || [])]).filter(Boolean))];
+  const found = ids.length ? await Promise.race([clubs.byIds(ids).catch(() => []), new Promise(r => setTimeout(() => r(null), 2500))]) : [];
+  const byId = new Map((found || []).map(c => [c.id, c]));
+  const f = n => clubTheme(byId.get(Number(n.coverTeam)) || (n.clubs || []).map(id => byId.get(id)).find(Boolean));
+  f.ok = !!found;
+  return f;
+}
 
 export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/clubes', '/clube/*', '/ranking', '/img/*', '/robots.txt', '/sitemap.xml'] };

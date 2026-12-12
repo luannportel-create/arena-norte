@@ -1,7 +1,7 @@
 // Páginas de clube: lista vem dos estaduais (times com jogo na temporada), sem chamada extra à API.
 // O editor ajusta no painel: esconder clube e apelidos usados para achar o clube nas manchetes do Giro.
 import { norm } from './core.mjs';
-import { slugify, pageHtml, esc } from './news.mjs';
+import { slugify, pageHtml, esc, thumbHtml } from './news.mjs';
 import { decodePng, mainColor } from './png.mjs';
 
 // Os sete estados do Norte, em ordem alfabética (Acre, Amapá, Amazonas, Pará, Rondônia, Roraima, Tocantins)
@@ -271,7 +271,7 @@ ${games.last.length ? `<h3>Últimos resultados</h3><ul class="cg">${games.last.m
 <p><a class="more" href="/#tabela">Ver tabela completa →</a></p></section>`);
   }
   const own = news.length ? `<section class="cb"><h2 class="hd">Notícias do Arena Norte</h2><ul class="alist">${news.map(n => `<li><a href="/noticia/${encodeURIComponent(n.slug)}">
-${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading="lazy" width="1200" height="675">` : ''}
+${thumbHtml(n, clubTheme(club))}
 <span>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<b>${esc(n.title)}</b>${n.summary ? `<span class="sum">${esc(n.summary)}</span>` : ''}</span></a></li>`).join('')}</ul></section>` : '';
   const gi = giro.length ? `<section class="cb"><h2 class="hd">Giro: o ${esc(club.name)} na imprensa</h2><p class="hint">Manchetes de outros sites. O link abre a matéria no site original.</p>
 <ol class="glist one">${giro.map(i => `<li><a href="${esc(i.link)}" target="_blank" rel="noopener nofollow"><span class="gt2">${esc(i.title)}</span><span class="meta">${esc(i.source)} · ${esc(ago(i.ts))}</span></a></li>`).join('')}</ol></section>` : '';

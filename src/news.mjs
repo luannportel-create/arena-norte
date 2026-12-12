@@ -159,14 +159,24 @@ ${clubs.length ? `<p class="chips">${clubs.map(c => `<a href="/clube/${esc(c.slu
 </body></html>`;
 }
 
+// Miniatura da lista: foto da matéria; sem foto, cor e escudo do clube (ou a marca do Arena Norte)
+const MAPSVG = '<svg viewBox="0 0 146.4 95.1" aria-hidden="true"><path fill="currentColor" d="M67.5 0L70.5 1.6L69.8 4.6L72.1 7.4L70.1 14.4L75.1 22.1L77.9 22.1L80.6 25.6L88.8 20.8L90.2 19.1L95.7 16.3L101.2 18L108.2 17.3L114.4 5.3L120 19.1L125.8 22.7L121.8 27.5L122.4 30.8L132.1 32.6L127.6 39.6L136 33.9L146.4 36.7L138.4 53.2L133.4 56.6L137.4 59.8L135.6 68.1L138.2 71.5L142.1 71.6L138.8 77.1L143.8 83.5L139.9 86.6L142.1 92.7L131.3 94.8L128 91.7L123.4 93.9L121.8 91.7L119.3 92.9L118.6 86.4L120.3 79.8L87.6 78.8L82.6 75.2L80.5 70.8L78.4 75.6L63.3 75.6L63.3 84.5L71.8 84.6L70.7 87.9L71.6 89.8L67.6 95.1L48.5 91.9L43.5 86.9L43.4 80.8L36.8 81.5L29.2 87.6L17.6 88.7L17.4 80.7L9.2 84.1L0 72.7L0.6 69.1L3 67L2.9 61.8L8.4 55.3L14.3 53.4L17.7 38.1L14 33.7L14 29.8L19 27.2L18.5 26.3L14.8 26.2L15.9 21.7L25.3 21.7L29.8 20.4L30.8 26L39.4 26.5L49.7 17.9L49.3 17.4L45.6 16.9L42.6 7.6L50.7 9.8Z"/></svg>';
+export function thumbHtml(n, theme) {
+  if (n.image && !n.imageAuto) return `<img src="/img/${esc(n.image)}.jpg" alt="" loading="lazy" width="1200" height="675">`;
+  const bg = theme && /^#[0-9a-f]{6}$/i.test(theme.bg) ? theme.bg : '#064e43';
+  const logo = theme && /^(https:\/\/|\/(img|escudos)\/)/.test(theme.logo || '') ? theme.logo : '';
+  return `<span class="thumb" style="--club:${bg}">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" width="96" height="96">` : MAPSVG}</span>`;
+}
+
 // Lista de todas as notícias publicadas (página /noticias), 20 por página
-export function listHtml(items, origin, page = 1, per = 20) {
+// themeOf(n): tema do clube da matéria (cor e escudo), para as matérias sem foto
+export function listHtml(items, origin, page = 1, per = 20, themeOf = () => null) {
   const pages = Math.max(1, Math.ceil(items.length / per));
   const p = Math.min(Math.max(1, page), pages);
   const slice = items.slice((p - 1) * per, p * per);
   const day = ms => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(ms));
   const card = n => `<li><a href="/noticia/${encodeURIComponent(n.slug)}">
-${n.image && !n.imageAuto ? `<img src="/img/${esc(n.image)}.jpg" alt="" loading="lazy" width="1200" height="675">` : ''}
+${thumbHtml(n, themeOf(n))}
 <span>${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ''}<b>${esc(n.title)}</b>${n.summary ? `<span class="sum">${esc(n.summary)}</span>` : ''}<span class="meta">${esc(day(n.publishedAt))}</span></span></a></li>`;
   const nav = pages > 1 ? `<nav class="pager" aria-label="Páginas">${p > 1 ? `<a href="/noticias${p - 1 > 1 ? `?p=${p - 1}` : ''}">← Mais recentes</a>` : '<span></span>'}<span>Página ${p} de ${pages}</span>${p < pages ? `<a href="/noticias?p=${p + 1}">Mais antigas →</a>` : '<span></span>'}</nav>` : '';
   const url = `${origin}/noticias${p > 1 ? `?p=${p}` : ''}`;
