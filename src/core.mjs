@@ -315,11 +315,14 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
       })),
     }));
     let computed = false, knockout = [];
-    // Estaduais: confere a tabela da API contra os jogos; se faltar time, calcula pelos resultados
-    if (c.kind === 'state') {
+    // Estaduais e copas regionais (Copa Verde, Copa Norte): confere a tabela da API contra os jogos;
+    // se faltar time, calcula pelos resultados. Nas copas, só rodadas de "grupo" contam como tabela.
+    const cup = c.kind !== 'state' && c.regional;
+    const isKO = r => (cup ? !/group|grupo/i.test(r) : KO.test(r));
+    if (c.kind === 'state' || cup) {
       try {
         const games = await leagueFixtures(c, yr, meta);
-        const groupGames = games.filter(g => !KO.test(g.round));
+        const groupGames = games.filter(g => !isKO(g.round));
         const fxTeams = new Set(groupGames.flatMap(g => [g.home.id, g.away.id]));
         const stTeams = new Set(groups.flatMap(g => g.rows.map(r => r.team.id)));
         if ([...fxTeams].some(id => !stTeams.has(id))) {
@@ -334,7 +337,7 @@ export function createCore({ key, fetchImpl = fetch, now = () => Date.now(), sto
             .map(([ph, gs]) => ({ name: ph + ': classificação geral', rows: computeTable(gs, north) }));
           computed = true;
         }
-        knockout = games.filter(g => KO.test(g.round)).sort((a, b) => a.ts - b.ts).map(g => ({
+        knockout = games.filter(g => isKO(g.round)).sort((a, b) => a.ts - b.ts).map(g => ({
           round: g.round, status: g.status, date: new Date(g.ts * 1000).toISOString(), home: team(g.home, north), away: team(g.away, north), gh: g.gh, ga: g.ga,
         }));
       } catch (e) {

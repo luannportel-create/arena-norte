@@ -72,6 +72,28 @@ console.log('ok: todos os testes passaram');
   assert.equal(sd.knockout.length, 1);
   console.log('ok: tabela calculada pelos resultados');
 }
+// Copa regional sem tabela na API (Copa Verde): mata-mata e fase de grupos vêm dos jogos
+{
+  const base = mockFetch(todayIn());
+  const G = (id, h, a, gh, ga, round) => ({ fixture: { id, timestamp: id, status: { short: 'FT' } }, league: { id: 5, round }, teams: { home: { id: h[0], name: h[1] }, away: { id: a[0], name: a[1] } }, goals: { home: gh, away: ga } });
+  const R = [20, 'Remo'], P = [21, 'Paysandu'], N = [10, 'Nacional'];
+  let resp = [G(1, R, N, 2, 0, '1st Round'), G(2, P, R, 1, 1, 'Semi-finals'), G(3, R, P, 1, 0, 'Final')];
+  const f = async url => {
+    const u = new URL(url);
+    if (u.pathname === '/standings') return { ok: true, json: async () => ({ errors: [], response: [] }) };
+    if (u.pathname === '/fixtures' && u.searchParams.get('league')) return { ok: true, json: async () => ({ errors: [], response: resp }) };
+    return base(url);
+  };
+  const sd = await createCore({ key: 'x', fetchImpl: f }).standings(5);
+  assert.equal(sd.groups.length, 0);
+  assert.deepEqual(sd.knockout.map(g => g.round), ['1st Round', 'Semi-finals', 'Final'], 'toda rodada sem "grupo" é mata-mata');
+  resp = [G(1, R, N, 2, 0, 'Group Stage - 1'), G(2, P, N, 3, 0, 'Group Stage - 2'), G(3, R, P, 1, 0, 'Final')];
+  const s2 = await createCore({ key: 'x', fetchImpl: f }).standings(5);
+  assert.equal(s2.computed, true);
+  assert.deepEqual(s2.groups[0].rows.map(r => r.team.name), ['Paysandu', 'Remo', 'Nacional']);
+  assert.equal(s2.knockout.length, 1);
+  console.log('ok: copa regional (Copa Verde/Norte)');
+}
 // Notícias e correções
 {
   const { createNews, articleHtml } = await import('../src/news.mjs');

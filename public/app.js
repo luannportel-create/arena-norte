@@ -134,7 +134,7 @@ async function loadStand() {
   box.innerHTML = '<p class="empty">Carregando…</p>';
   try {
     const d = await get('/api/standings?league=' + st.league);
-    if (!d.groups.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(ptName(d.comp.name))} ${esc(d.season)} ainda não publicada.</p>`; return; }
+    if (!d.groups.length && !d.knockout?.length) { box.innerHTML = `<p class="empty">Tabela de ${esc(ptName(d.comp.name))} ${esc(d.season)} ainda não publicada.</p>`; return; }
     const descs = new Map();
     const table = gr => `<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th class="hm">V</th><th class="hm">E</th><th class="hm">D</th><th>SG</th></tr></thead><tbody>` +
       gr.rows.map(r => {
@@ -175,7 +175,7 @@ async function loadStand() {
       const rest = ko.filter(g => !used.has(g));
       if (rest.length) views.push({ label: 'Mata-mata', html: koHtml(rest) });
     } else {
-      views.push({ label: 'Classificação', html: d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') + table(gr)).join('') });
+      if (d.groups.length) views.push({ label: 'Classificação', html: d.groups.map(gr => (d.groups.length > 1 ? `<div class="gt">${esc(ptGroup(gr.name))}</div>` : '') + table(gr)).join('') });
       if (ko.length) views.unshift({ label: 'Mata-mata', html: koHtml(ko) }); // fase decisiva primeiro
     }
     const leg = [...descs].map(([t, m]) => `<span><i style="background:${m === 'z' ? '#c62828' : 'var(--g2)'}"></i>${esc(t)}</span>`).join('') +
@@ -185,7 +185,7 @@ async function loadStand() {
     const staleNote = d.stale ? `<p class="old">Tabela de ${esc(stamp(d.stale))}. A atualização volta em breve.</p>` : '';
     const tabs = views.length > 1 ? `<div class="filt vt" role="tablist">${views.map((v, i) => `<button class="fbtn" role="tab" data-v="${i}" aria-selected="${i === 0}" aria-pressed="${i === 0}">${esc(v.label)}</button>`).join('')}</div>` : '';
     const html = views.map((v, i) => `<div class="view" data-view="${i}"${i ? ' hidden' : ''}>${v.html}</div>`).join('');
-    const head = `<p class="sthd">${logo(d.comp.logo)}<b>${esc(ptName(d.comp.name))}</b>${d.comp.uf ? ' · ' + esc(d.comp.uf) : ''}</p>`;
+    const head = `<p class="sthd">${logo(d.comp.logo)}<b>${esc(ptName(d.comp.name))}</b></p>`;
     box.innerHTML = head + staleNote + warn + note + tabs + html + `<div class="leg"><span>Temporada ${esc(d.season)}</span>${leg}</div>`;
   } catch (e) {
     box.innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
@@ -196,8 +196,8 @@ async function loadStand() {
 async function loadComps() {
   try {
     const d = await get('/api/competitions');
-    st.comps = d.competitions.filter(c => c.standings);
-    $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
+    st.comps = d.competitions.filter(c => c.standings || c.regional); // copas regionais: mata-mata pelos jogos
+    $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}</option>`).join('');
     // Menu enxuto: Notícias · Jogos · Tabelas (estaduais e nacionais numa segunda linha) · Clubes · Ranking
     const item = c => `<a data-l="${esc(c.id)}">${c.logo ? `<span class="cl"><img src="${esc(c.logo)}" alt="" width="16" height="16" loading="lazy"></span>` : ''}${esc(ptName(c.name))}</a>`;
     const states = st.comps.filter(c => c.kind === 'state').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), others = st.comps.filter(c => c.kind !== 'state');
