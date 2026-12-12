@@ -236,9 +236,10 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 /* Ranking CBF do Norte */
 .rk h2.hd{margin:28px 0 10px;font-size:24px}
 .rkt{width:100%;border-collapse:collapse;font-size:15px}
+.rkt:has(colgroup){table-layout:fixed}.rkt .c1{width:68px}.rkt .c2{width:68px}.rkt .c4{width:52px}.rkt .c5{width:88px}.rkt .c6{width:112px}
 .rkt th{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}
 .rkt td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
-.rkt .l{text-align:left;white-space:normal}
+.rkt .l{text-align:left;white-space:normal;overflow-wrap:anywhere}
 .rkt tbody tr:nth-child(-n+3) td:first-child b{color:var(--o)}
 .rkt .up{color:var(--g2);font-weight:600}.rkt .dn{color:#c0392b;font-weight:600}.rkt .eq{color:var(--mut)}
 .art .rkt a{text-decoration:none;font-weight:600}
@@ -247,7 +248,7 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 .rkc{width:22px;height:22px;object-fit:contain;flex:none}span.rkc{display:inline-block}
 .rkf{width:30px;height:21px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px var(--line);flex:none}
 .rkf.uf{display:inline-grid;place-items:center;background:var(--g);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;box-shadow:none}
-@media(max-width:600px){.rkt{font-size:14px}.rkt th,.rkt td{padding:8px 4px}.rkt th{font-size:11px}}
+@media(max-width:600px){.rkt .c1{width:38px}.rkt .c2{width:44px}.rkt .c4{width:30px}.rkt .c5{width:54px}.rkt .c6{width:56px}.rkt .rkn{gap:6px}.rkt{font-size:14px}.rkt th,.rkt td{padding:8px 4px}.rkt th{font-size:11px}}
 .rkt .nw{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--o)}
 /* Resumo nos cartões comuns (3 linhas) e data sempre no pé do cartão */
 .nc .sum{margin:0;font-size:14px;line-height:1.45;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -287,3 +288,4 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 @media(max-width:600px){.ctrack>.nc.feat{min-height:260px;padding:20px 20px 42px}.ctrack>.nc.feat.ph{min-height:340px;background:linear-gradient(0deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.5) 45%,rgba(0,0,0,.05) 80%),var(--img) center 30%/cover}.cnav{display:none}.ctrack>.nc.feat.th .wm{width:170px;height:170px;right:-30px;opacity:.16}}
 @media(min-width:601px){.ctrack>.nc.feat{padding-inline:64px}}
 .ctrack>.nc.feat{justify-content:flex-end}.ctrack>.nc.feat>:first-child{margin-top:0}
+@media(max-width:600px){.rkt th{font-size:10px;letter-spacing:0;padding-inline:2px}}

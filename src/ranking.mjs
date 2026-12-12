@@ -100,11 +100,11 @@ export function rankingHtml(r, origin, siteClubs = []) {
   const feds = r.feds.filter(f => NORTE.has(f.uf));
   const top = r.clubs[0];
   const fedT = feds.length ? `<h2 class="hd">Federações</h2>
-<div class="scroll"><table class="rkt"><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Estado</th><th>Pontos</th><th>Var. posição</th>${hasDpts(feds) ? '<th class="hm">Var. pontos</th>' : ''}</tr></thead><tbody>
-${feds.map(f => `<tr><td><b>${nrank(feds, f)}º</b></td><td>${f.pos}º</td><td class="l"><span class="rkn">${flag(f.uf)}${esc(UF_NAME[f.uf])}</span></td><td><b>${fmt(f.pts)}</b></td><td>${delta(f.dpos)}</td>${hasDpts(feds) ? `<td class="hm">${delta(f.dpts)}</td>` : ''}</tr>`).join('')}
+<div class="scroll"><table class="rkt">${hasDpts(feds) ? '' : '<colgroup><col class="c1"><col class="c2"><col><col class="c4"><col class="c5"><col class="c6"></colgroup>'}<thead><tr><th>Norte</th><th>Brasil</th><th class="l" colspan="2">Estado</th><th>Pontos</th><th>Var. posição</th>${hasDpts(feds) ? '<th class="hm">Var. pontos</th>' : ''}</tr></thead><tbody>
+${feds.map(f => `<tr><td><b>${nrank(feds, f)}º</b></td><td>${f.pos}º</td><td class="l" colspan="2"><span class="rkn">${flag(f.uf)}${esc(UF_NAME[f.uf])}</span></td><td><b>${fmt(f.pts)}</b></td><td>${delta(f.dpos)}</td>${hasDpts(feds) ? `<td class="hm">${delta(f.dpts)}</td>` : ''}</tr>`).join('')}
 </tbody></table></div>` : '';
   const clubT = r.clubs.length ? `<h2 class="hd">Clubes</h2>
-<div class="scroll"><table class="rkt"><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Clube</th><th>UF</th><th>Pontos</th><th>Var. posição</th></tr></thead><tbody>
+<div class="scroll"><table class="rkt"><colgroup><col class="c1"><col class="c2"><col><col class="c4"><col class="c5"><col class="c6"></colgroup><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Clube</th><th>UF</th><th>Pontos</th><th>Var. posição</th></tr></thead><tbody>
 ${r.clubs.map(c => `<tr><td><b>${nrank(r.clubs, c)}º</b></td><td>${c.pos}º</td><td class="l">${link(c.name, c.uf)}</td><td>${c.uf}</td><td><b>${fmt(c.pts)}</b></td><td>${delta(c.dpos)}</td></tr>`).join('')}
 </tbody></table></div>` : '';
   const src = `<p class="fonte">Fonte: CBF, Ranking Nacional de Clubes e Ranking Nacional de Federações ${esc(r.edition)}, divulgados em ${esc(day(r.released))}${r.sourceUrl ? ` (<a href="${esc(r.sourceUrl)}" rel="nofollow noopener" target="_blank">documento oficial</a>)` : ''}. "Norte" é a posição entre os clubes e federações dos sete estados da região; "Brasil", a posição nacional. As setas mostram a variação em relação à edição anterior.</p>`;
