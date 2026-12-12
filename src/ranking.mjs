@@ -75,9 +75,15 @@ function linker(siteClubs) {
   return (name, uf) => {
     const n = norm(name);
     const hit = siteClubs.find(c => c.uf === uf && norm(c.name) === n) || siteClubs.find(c => c.uf === uf && (norm(c.name).startsWith(n + ' ') || n.startsWith(norm(c.name) + ' ')));
-    return hit ? `<a href="/clube/${encodeURIComponent(hit.slug)}">${esc(name)}</a>` : esc(name);
+    const logo = hit && /^(https:\/\/|\/(img|escudos)\/)/.test(hit.logo || '') ? hit.logo : '';
+    const crest = logo ? `<img class="rkc" src="${esc(logo)}" alt="" width="22" height="22" loading="lazy">` : '<span class="rkc"></span>';
+    return hit ? `<a class="rkn" href="/clube/${encodeURIComponent(hit.slug)}">${crest}${esc(name)}</a>` : `<span class="rkn">${crest}${esc(name)}</span>`;
   };
 }
+
+// Bandeiras dos estados (arquivos em /bandeiras). Sem o arquivo, aparece a sigla do estado.
+const FLAGS = {};
+const flag = uf => FLAGS[uf] ? `<img class="rkf" src="${FLAGS[uf]}" alt="" width="30" height="21" loading="lazy">` : `<span class="rkf uf">${esc(uf)}</span>`;
 
 export function rankingHtml(r, origin, siteClubs = []) {
   const url = `${origin}/ranking`;
@@ -95,7 +101,7 @@ export function rankingHtml(r, origin, siteClubs = []) {
   const top = r.clubs[0];
   const fedT = feds.length ? `<h2 class="hd">Federações</h2>
 <div class="scroll"><table class="rkt"><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Estado</th><th>Pontos</th><th>Var. posição</th>${hasDpts(feds) ? '<th class="hm">Var. pontos</th>' : ''}</tr></thead><tbody>
-${feds.map(f => `<tr><td><b>${nrank(feds, f)}º</b></td><td>${f.pos}º</td><td class="l">${esc(UF_NAME[f.uf])}</td><td><b>${fmt(f.pts)}</b></td><td>${delta(f.dpos)}</td>${hasDpts(feds) ? `<td class="hm">${delta(f.dpts)}</td>` : ''}</tr>`).join('')}
+${feds.map(f => `<tr><td><b>${nrank(feds, f)}º</b></td><td>${f.pos}º</td><td class="l"><span class="rkn">${flag(f.uf)}${esc(UF_NAME[f.uf])}</span></td><td><b>${fmt(f.pts)}</b></td><td>${delta(f.dpos)}</td>${hasDpts(feds) ? `<td class="hm">${delta(f.dpts)}</td>` : ''}</tr>`).join('')}
 </tbody></table></div>` : '';
   const clubT = r.clubs.length ? `<h2 class="hd">Clubes</h2>
 <div class="scroll"><table class="rkt"><thead><tr><th>Norte</th><th>Brasil</th><th class="l">Clube</th><th>UF</th><th>Pontos</th><th>Var. posição</th></tr></thead><tbody>
