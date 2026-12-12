@@ -27,3 +27,7 @@
   for = "/favicon.*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
+[[headers]]
+  for = "/r/*"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000, immutable"

@@ -34,6 +34,7 @@
       <button role="tab" id="tab-n" aria-selected="true" data-t="n">Notícias</button>
       <button role="tab" id="tab-c" aria-selected="false" data-t="c">Correções de dados</button>
       <button role="tab" id="tab-g" aria-selected="false" data-t="g">Giro do Norte</button>
+      <button role="tab" id="tab-j" aria-selected="false" data-t="j">Jogos</button>
       <button role="tab" id="tab-k" aria-selected="false" data-t="k">Clubes</button>
       <button role="tab" id="tab-r" aria-selected="false" data-t="r">Ranking CBF</button>
     </div>
@@ -139,6 +140,14 @@
         <p class="hint">Oculte o que não for futebol do Norte. Some do site em até 5 minutos.</p>
         <ul class="list" id="gitems"></ul>
       </div>
+    </section>
+    <section id="pj" class="card" hidden>
+      <div class="row"><h2 class="hd">Jogos: onde assistir e card</h2></div>
+      <p class="hint">Preencha onde assistir (ex.: <b>TV Cultura e YouTube Remo TV</b>). Aparece na lista de jogos, na página do jogo e no card do WhatsApp. Deixe em branco e salve para apagar.
+      Só escreva transmissão confirmada pelo clube, federação ou emissora.</p>
+      <div class="row jnav"><button class="btn ghost" id="jprev" type="button" aria-label="Dia anterior">‹</button><input type="date" id="jdate" aria-label="Data"><button class="btn ghost" id="jnext" type="button" aria-label="Dia seguinte">›</button></div>
+      <div id="jlist"><p class="hint">Carregando…</p></div>
+      <p class="msg" id="jmsg" role="status"></p>
     </section>
     <section id="pk" class="card" hidden>
       <div class="row"><h2 class="hd">Clubes</h2><a class="btn ghost" href="/clubes" target="_blank" rel="noopener">Ver página Clubes</a></div>

@@ -94,6 +94,33 @@ console.log('ok: todos os testes passaram');
   assert.equal(s2.knockout.length, 1);
   console.log('ok: copa regional (Copa Verde/Norte)');
 }
+// Página do jogo, "onde assistir" e card
+{
+  const { createGames, gameHtml, gamePath, cardSvg, createRenderer, shareText } = await import('../src/games.mjs');
+  const { readFile } = await import('node:fs/promises');
+  const kv = new Map();
+  const store = { get: async k => kv.has(k) ? JSON.parse(kv.get(k)) : null, setJSON: async (k, v) => kv.set(k, JSON.stringify(v)) };
+  const c = createCore({ key: 'x', fetchImpl: mockFetch(todayIn()) });
+  const g = createGames({ store, core: c, clubs: { byIds: async () => [] }, news: { published: async () => [] } });
+  await assert.rejects(g.setTv('abc', 'TV'), e => e.code === 'invalid');
+  await g.setTv(1, '  TV Cultura   e YouTube  ');
+  const d = await g.page(todayIn(), 1);
+  assert.equal(d.game.tv, 'TV Cultura e YouTube');
+  assert.equal(gamePath(todayIn(), d.game), `/jogo/${todayIn()}/time-am-a-x-time-am-b-1`);
+  assert.equal(await g.page(todayIn(), 999), null);
+  assert.equal(await g.page('ontem', 1), null);
+  const html = gameHtml(d, 'https://x');
+  assert.ok(html.includes('"@type":"SportsEvent"') && html.includes('TV Cultura e YouTube') && html.includes('/card/'), 'página com dados estruturados, transmissão e card');
+  assert.ok(shareText(d, 'https://x/j').includes('AO VIVO: Time AM A 2 x 1 Time AM B'));
+  const svg = cardSvg({ ...d, home: {}, away: {} }, { sq: true });
+  assert.ok(svg.includes('TIME AM A') && svg.includes('AO VIVO'));
+  assert.ok(!cardSvg({ ...d, game: { ...d.game, home: { name: '<x>' } }, home: {}, away: {} }).includes('<x>'), 'nome escapado');
+  const png = await createRenderer(p => readFile(new URL('../public' + p, import.meta.url)))(svg);
+  assert.equal(png[0], 0x89, 'gera PNG');
+  await g.setTv(1, '');
+  assert.equal((await g.page(todayIn(), 1)).game.tv, null, 'apagar transmissão');
+  console.log('ok: página do jogo e card');
+}
 // Notícias e correções
 {
   const { createNews, articleHtml } = await import('../src/news.mjs');

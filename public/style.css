@@ -302,3 +302,35 @@ body>.w,body>main,body>header,body>footer,body>.strip{width:100%}
 .kr img{flex:none}
 @media(max-width:600px){.kr{grid-template-columns:44px minmax(0,1fr) auto minmax(0,1fr);gap:6px;padding:8px;font-size:13px}}
 .kr .kn{overflow:hidden;text-overflow:ellipsis}
+
+/* Lista de jogos: cada jogo leva à sua página */
+a.gm{color:inherit;text-decoration:none}
+a.gm:hover{background:var(--card)}
+a.gm:focus-visible{outline:2px solid var(--g2);outline-offset:-2px}
+.gm .v .tv b{color:var(--ink);font-weight:600}
+/* Página do jogo */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.game .crumb{display:flex;align-items:center;gap:8px}
+.gboard{background:linear-gradient(135deg,#064e43,#0b1210);color:#fff;border-radius:14px;padding:18px 16px 26px;margin:8px 0 22px;text-align:center}
+.gstate{display:inline-block;margin:0 0 14px;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.14);font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.gstate.live{background:#d32f2f}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px}
+.gteam{display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;text-decoration:none;min-width:0}
+.gteam img{width:96px;height:96px;object-fit:contain}
+.gteam .nocrest{width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,.12)}
+.gteam b{font-family:"Barlow Condensed",Figtree,sans-serif;font-size:26px;line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere}
+a.gteam:hover b{text-decoration:underline}
+.gscore{display:flex;align-items:center;gap:12px;font-family:"Barlow Condensed",Figtree,sans-serif;font-weight:700;font-size:64px;line-height:1}
+.gscore i{font-style:normal;font-size:32px;opacity:.6}
+.gscore.pre{font-size:44px}
+.ginfo{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ginfo li{display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.ginfo svg{flex:none;margin-top:2px;color:var(--g2)}
+.gshare .gcard{display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0 4px;border:1px solid var(--line)}
+.gbtns button.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+@media(max-width:600px){.gteam img{width:68px;height:68px}.gteam b{font-size:19px}.gscore{font-size:48px;gap:8px}.gscore.pre{font-size:34px}.gboard{padding:14px 10px 20px}}
+
+.gbtns a,.gbtns button{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:600;font-size:14px;line-height:1;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none;cursor:pointer}
+.gbtns button.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.gstate.live{color:#fff}.gstate.live::before{background:#fff}
+@media(max-width:900px){.game .cside{order:2}}

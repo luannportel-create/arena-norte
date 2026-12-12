@@ -78,3 +78,11 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--o);outline-offse
 .kt .kcol{min-width:0;width:54px;height:40px;padding:3px;cursor:pointer}.kt .kcol::-webkit-color-swatch-wrapper{padding:0}.kt .kcol::-webkit-color-swatch{border:0;border-radius:5px}
 
 .kadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px}.kadd label{font-weight:600;width:100%}.kadd input{flex:1 1 200px;min-width:0}.kadd select{width:auto}
+
+.jnav{justify-content:flex-start;gap:8px;margin:6px 0 10px}
+.jnav input{width:auto}
+.jcomp{font-size:14px;margin:16px 0 6px;color:var(--mut)}
+.jrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.jrow .jt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){.jrow{grid-template-columns:1fr 1fr 1fr}.jrow .jt,.jrow input{grid-column:1/-1}}
+.jrow a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}

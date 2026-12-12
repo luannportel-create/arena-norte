@@ -9,8 +9,9 @@ import { createFeeds } from '../../src/feeds.mjs';
 import { createClubs, clubHtml, clubsIndexHtml, clubTheme } from '../../src/clubs.mjs';
 import { listRounds, suggest, roundDraft } from '../../src/rounds.mjs';
 import { createRanking, rankingHtml } from '../../src/ranking.mjs';
+import { createGames, gameHtml, gamePath, cardSvg, createRenderer, crestUri, gameState } from '../../src/games.mjs';
 
-let core, news, images, feeds, clubs, ranking, store;
+let core, news, images, feeds, clubs, ranking, games, store, render;
 const LIVE_TTL = Number(process.env.LIVE_TTL || 120); // segundos de cache dos jogos de hoje
 
 function reply(body, status, ttl) {
@@ -41,6 +42,7 @@ async function init() {
   feeds = createFeeds({ store, userAgent: process.env.FEED_UA || undefined });
   clubs = createClubs({ store, core, news, feeds });
   ranking = createRanking({ store });
+  games = createGames({ store, core, clubs, news });
 }
 
 const HTML_HEAD = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60',
@@ -87,6 +89,39 @@ export default async (req) => {
       'netlify-cdn-cache-control': 'public, durable, s-maxage=120, stale-while-revalidate=600' } });
   }
 
+  // Página do jogo: /jogo/AAAA-MM-DD/remo-x-tuna-123456
+  if (url.pathname.startsWith('/jogo/')) {
+    const m = url.pathname.match(/^\/jogo\/(\d{4}-\d{2}-\d{2})\/(?:[a-z0-9-]*-)?(\d{1,10})\/?$/);
+    if (!m) return softError('Jogo não encontrado.', 404);
+    let d;
+    try { d = await games.page(m[1], m[2]); }
+    catch { return softError('Página do jogo indisponível no momento. Tente em alguns minutos.', 503); }
+    if (!d) return softError('Jogo não encontrado.', 404);
+    const canon = gamePath(m[1], d.game);
+    if (decodeURIComponent(url.pathname) !== canon) return new Response(null, { status: 301, headers: { location: canon, 'cache-control': 'public, max-age=3600' } });
+    const s = gameState(d.game);
+    const ttl = s.live ? 30 : s.done ? 600 : 120;
+    return new Response(gameHtml(d, url.origin), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=30',
+      'netlify-cdn-cache-control': `public, durable, s-maxage=${ttl}, stale-while-revalidate=${ttl}` } });
+  }
+  // Card do jogo (PNG): 1200×630 para a prévia do link; ?f=sq 1080×1080 para mandar como imagem
+  if (url.pathname.startsWith('/card/')) {
+    const m = url.pathname.match(/^\/card\/(\d{4}-\d{2}-\d{2})\/(\d{1,10})\.png$/);
+    if (!m) return new Response('Not found', { status: 404 });
+    try {
+      const d = await games.find(m[1], m[2]);
+      if (!d) return new Response('Not found', { status: 404 });
+      const [home, away] = await games.sides(d);
+      const load = async p => { const r = await fetch(url.origin + p); if (!r.ok) throw new Error('asset ' + p); return r.arrayBuffer(); };
+      render ||= createRenderer(load);
+      const [hc, ac] = await Promise.all([crestUri(home.logo, load), crestUri(away.logo, load)]);
+      const png = await render(cardSvg({ ...d, home, away }, { sq: url.searchParams.get('f') === 'sq', crests: { home: hc, away: ac }, site: url.hostname.replace(/^www\./, '') }));
+      const s = gameState(d.game), ttl = s.live ? 60 : s.done ? 86400 : 600;
+      return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': `public, max-age=${Math.min(ttl, 300)}`,
+        'netlify-cdn-cache-control': `public, durable, s-maxage=${ttl}, stale-while-revalidate=${ttl}` } });
+    } catch (e) { console.error(e); return new Response('Indisponível', { status: 503, headers: { 'cache-control': 'no-store' } }); }
+  }
+
   // Endereços de prévia (ajustes--…, deploy-preview-…) não podem ser indexados: duplicariam o site oficial
   const preview = url.hostname.includes('--') || url.hostname === 'localhost';
   if (url.pathname === '/robots.txt') {
@@ -97,8 +132,11 @@ export default async (req) => {
     const iso = ms => new Date(ms).toISOString();
     const pages = ['/', '/noticias', '/clubes', '/ranking', '/sobre', '/contato', '/anuncie', '/privacidade'].map(p => `<url><loc>${url.origin}${p}</loc></url>`);
     const arts = (await news.published(1000)).map(n => `<url><loc>${url.origin}/noticia/${encodeURIComponent(n.slug)}</loc><lastmod>${iso(n.updatedAt || n.publishedAt)}</lastmod></url>`);
+    // Jogos de hoje (lista já em cache: nenhuma consulta extra)
+    const td = todayIn();
+    const gm = (await core.fixtures(td).catch(() => [])).flatMap(gr => gr.games).map(g => `<url><loc>${url.origin}${gamePath(td, g)}</loc></url>`);
     const cl = (await clubs.visible().catch(() => [])).map(c => `<url><loc>${url.origin}/clube/${encodeURIComponent(c.slug)}</loc></url>`);
-    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...cl, ...arts].join('\n')}\n</urlset>`,
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...gm, ...cl, ...arts].join('\n')}\n</urlset>`,
       { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600', 'netlify-cdn-cache-control': 'public, durable, s-maxage=600' } });
   }
 
@@ -119,9 +157,9 @@ export default async (req) => {
     if (route === 'fixtures') {
       const date = url.searchParams.get('date') || todayIn();
       const today = todayIn();
-      const ttl = date === today ? LIVE_TTL : date < today ? 6 * 3600 : 1800;
+      const ttl = date === today ? LIVE_TTL : date < today ? 6 * 3600 : 600;
       const meta = {};
-      const groups = await core.fixtures(date, meta);
+      const groups = await games.withTv(await core.fixtures(date, meta));
       // dado antigo (API falhou): cache curto, para pegar o dado novo assim que a API voltar
       return reply({ date, today, groups, stale: meta.stale || null }, 200, meta.stale ? 120 : ttl);
     }
@@ -194,6 +232,11 @@ export default async (req) => {
         try { return reply({ draft: roundDraft({ comp: g.comp, season: g.season, games: g.games, round, kind: url.searchParams.get('kind') }) }, 200); }
         catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message }, 400); throw e; }
       }
+      if (a === 'games') return reply({ groups: await games.withTv(await core.fixtures(url.searchParams.get('date') || todayIn())) }, 200);
+      if (a === 'tv' && req.method === 'POST') {
+        try { const b = await req.json(); return reply(await games.setTv(b?.id, b?.tv), 200); }
+        catch (e) { if (e.code === 'invalid') return reply({ error: 'invalid', detail: e.message }, 400); throw e; }
+      }
       if (a === 'ranking' && req.method === 'GET') return reply({ ranking: await ranking.raw() }, 200);
       if (a === 'ranking' && req.method === 'POST') return reply(await ranking.save(await req.json()), 200);
       if (a === 'teams') return reply(await core.leagueTeams(url.searchParams.get('league')), 200);
@@ -223,4 +266,4 @@ async function themesFor(list) {
   return f;
 }
 
-export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/clubes', '/clube/*', '/ranking', '/img/*', '/robots.txt', '/sitemap.xml'] };
+export const config = { path: ['/api/*', '/noticias', '/noticia/*', '/clubes', '/clube/*', '/ranking', '/jogo/*', '/card/*', '/img/*', '/robots.txt', '/sitemap.xml'] };

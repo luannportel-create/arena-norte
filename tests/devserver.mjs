@@ -15,7 +15,7 @@ function sampleRss(uf) {
 }
 // Escudos: arquivo local de teste (MOCK_CREST), sem acessar a internet
 const crest = process.env.MOCK_CREST ? await readFile(process.env.MOCK_CREST) : null;
-globalThis.fetch = (u, o) => String(u).startsWith('https://v3.football') ? mf(u, o)
+globalThis.fetch = (u, o) => String(u).startsWith('http://localhost') ? realFetch(u, o) : String(u).startsWith('https://v3.football') ? mf(u, o)
   : String(u).startsWith('https://media.api-sports.io') ? Promise.resolve(crest ? new Response(crest, { headers: { 'content-type': 'image/png' } }) : new Response('', { status: 404 }))
   : String(u) === 'https://ge.globo.com/rss/ge/pa/' ? Promise.resolve(new Response(sampleRss('PA')))
   : String(u) === 'https://www.acritica.com/feed' ? Promise.resolve(new Response(sampleRss('AM')))
@@ -28,10 +28,10 @@ const { createDrafter, runJob } = await import('../src/draft.mjs');
 const { fakeClient } = await import('./fakeai.mjs');
 const drafter = createDrafter({ client: fakeClient(1500) });
 const { default: handler } = await import('../netlify/functions/api.mjs');
-const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml', ico: 'image/x-icon' };
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml', ico: 'image/x-icon', wasm: 'application/wasm', ttf: 'font/ttf' };
 http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia') || url.pathname.startsWith('/clube') || url.pathname.startsWith('/ranking') || url.pathname.startsWith('/img/') || url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') {
+  const url = new URL(req.url, 'http://localhost:' + (process.env.PORT || 8888));
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/noticia') || url.pathname.startsWith('/clube') || url.pathname.startsWith('/ranking') || url.pathname.startsWith('/jogo/') || url.pathname.startsWith('/card/') || url.pathname.startsWith('/img/') || url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);
     const r = await handler(new Request(url, { method: req.method, headers: req.headers, body }));

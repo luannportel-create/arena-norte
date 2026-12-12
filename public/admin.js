@@ -34,8 +34,9 @@ $('logout').addEventListener('click', () => { try { sessionStorage.removeItem('a
 document.querySelector('.tabs2').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('.tabs2 button').forEach(t => t.setAttribute('aria-selected', t === b));
-  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c'; $('pg').hidden = b.dataset.t !== 'g'; $('pk').hidden = b.dataset.t !== 'k'; $('pr').hidden = b.dataset.t !== 'r';
+  $('pn').hidden = b.dataset.t !== 'n'; $('pc').hidden = b.dataset.t !== 'c'; $('pg').hidden = b.dataset.t !== 'g'; $('pk').hidden = b.dataset.t !== 'k'; $('pj').hidden = b.dataset.t !== 'j'; $('pr').hidden = b.dataset.t !== 'r';
   if (b.dataset.t === 'k') loadClubs();
+  if (b.dataset.t === 'j') loadGames();
   if (b.dataset.t === 'r' && !rLoaded) loadRanking();
   if (b.dataset.t === 'g' && !gLoaded) loadGiro();
 });
@@ -567,5 +568,39 @@ $('kadd').addEventListener('submit', async e => {
     msg($('kaddmsg'), `${club.name} adicionado. Agora ele aparece em "Clubes da matéria" e na página Clubes. Use "Trocar" na linha dele para pôr o escudo.`, 'ok');
     crestFor = ''; loadClubs();
   } catch (err) { msg($('kaddmsg'), err.message && err.message !== 'invalid' ? err.message : 'Não foi possível adicionar o clube.', 'err'); }
+});
+
+// ---------- jogos: onde assistir ----------
+const jslug = v => String(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+const jtoday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date());
+const jshift = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const jhour = s => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', hour: '2-digit', minute: '2-digit' }).format(new Date(s));
+async function loadGames() {
+  const date = $('jdate').value || ($('jdate').value = jtoday());
+  $('jlist').innerHTML = '<p class="hint">Carregando…</p>';
+  try {
+    const { groups } = await call('/api/admin/games?date=' + date);
+    $('jlist').innerHTML = groups.length ? groups.map(gr => `<h3 class="jcomp">${esc(gr.comp.name.replace(/\bSerie\b/, 'Série'))}</h3>` + gr.games.map(g => {
+      const path = `/jogo/${date}/${jslug(g.home.name)}-x-${jslug(g.away.name)}-${g.id}`;
+      return `<form class="jrow" data-id="${esc(g.id)}"><span class="jt"><b>${esc(jhour(g.date))}</b> ${esc(g.home.name)} x ${esc(g.away.name)}</span>
+        <input name="tv" maxlength="80" placeholder="Onde assistir" value="${esc(g.tv || '')}" aria-label="Onde assistir: ${esc(g.home.name)} x ${esc(g.away.name)}">
+        <button class="btn" type="submit">Salvar</button>
+        <a class="btn ghost" href="${esc(path)}" target="_blank" rel="noopener">Página</a>
+        <a class="btn ghost" href="/card/${esc(date)}/${esc(g.id)}.png?f=sq&amp;v=${Date.now()}" target="_blank" rel="noopener">Card</a></form>`;
+    }).join('')).join('') : '<p class="hint">Nenhum jogo de clubes do Norte nesta data.</p>';
+  } catch (e) {
+    $('jlist').innerHTML = `<p class="msg err">${esc(/access to this date/i.test(e.message) ? 'O plano atual da API só libera jogos de ontem, hoje e amanhã.' : ERR[e.code] || 'Não foi possível carregar os jogos.')}</p>`;
+  }
+}
+$('jdate').addEventListener('change', loadGames);
+$('jprev').addEventListener('click', () => { $('jdate').value = jshift($('jdate').value || jtoday(), -1); loadGames(); });
+$('jnext').addEventListener('click', () => { $('jdate').value = jshift($('jdate').value || jtoday(), 1); loadGames(); });
+$('jlist').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, tv = f.tv.value.trim();
+  try {
+    await call('/api/admin/tv', { method: 'POST', body: JSON.stringify({ id: Number(f.dataset.id), tv }) });
+    msg($('jmsg'), tv ? `Salvo: ${tv}. A lista de jogos do site atualiza em até 10 minutos (jogos de hoje: 2 minutos).` : 'Transmissão apagada.', 'ok');
+  } catch (err) { msg($('jmsg'), err.message && err.message !== 'invalid' ? err.message : 'Não foi possível salvar.', 'err'); }
 });
 }

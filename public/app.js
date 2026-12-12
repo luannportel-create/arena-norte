@@ -52,6 +52,7 @@ async function get(path) {
 const st = { comps: [], date: todayStr(), filter: 'Todos', league: null, groups: [], timer: null };
 const logo = (src, alt = '') => src ? `<img class="lg" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" width="18" height="18">` : '';
 
+const slug = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'noticia';
 function status(g) {
   if (LIVE.has(g.status)) return { t: g.status === 'HT' ? 'Intervalo' : (g.elapsed != null ? g.elapsed + "'" : 'Ao vivo'), live: true };
   if (DONE.has(g.status)) return { t: g.status === 'PEN' ? 'Pên.' : 'Enc.' };
@@ -79,10 +80,11 @@ function renderGames() {
   $('games').innerHTML = shown.length ? shown.map(gr => `<div class="comp">${logo(gr.comp.logo)}${esc(ptName(gr.comp.name))}${gr.comp.uf ? ' · ' + esc(gr.comp.uf) : ''}<span>${esc(gr.games[0]?.round || '')}</span></div>` +
     gr.games.map(g => {
       const s = status(g);
-      return `<div class="gm"><span class="h ${s.live ? 'live' : ''}">${esc(s.t)}</span>
+      const href = `/jogo/${st.date}/${slug(g.home.name)}-x-${slug(g.away.name)}-${g.id}`;
+      return `<a class="gm" href="${esc(href)}" aria-label="${esc(g.home.name + ' x ' + g.away.name + ': detalhes, onde assistir e card para compartilhar')}"><span class="h ${s.live ? 'live' : ''}">${esc(s.t)}</span>
         <div class="tm"><div class="${won(g, 'home') ? 'win' : ''}">${logo(g.home.logo)}${esc(g.home.name)}</div><div class="${won(g, 'away') ? 'win' : ''}">${logo(g.away.logo)}${esc(g.away.name)}</div></div>
         <div class="sc s"><span>${esc(g.goals.home ?? '-')}</span><span>${esc(g.goals.away ?? '-')}</span></div>
-        ${g.venue ? `<div class="v">${esc(g.venue)}${g.city ? ', ' + esc(g.city) : ''}</div>` : ''}</div>`;
+        ${g.venue || g.tv ? `<div class="v">${g.venue ? esc(g.venue) + (g.city ? ', ' + esc(g.city) : '') : ''}${g.tv && !DONE.has(g.status) ? `<span class="tv">${g.venue ? ' · ' : ''}Onde assistir: <b>${esc(g.tv)}</b></span>` : ''}</div>` : ''}</a>`;
     }).join('')).join('')
     : `<p class="empty">${esc(noGames(st.date))}</p>`;
 }
