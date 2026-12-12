@@ -9,6 +9,10 @@ Marque `[x]` ao concluir. Itens com **(você)** dependem do editor; o resto, do 
 - [ ] **(você)** Reservar @ no Instagram e criar o Canal do WhatsApp
 - [ ] **(você)** Pedir às assessorias (Remo, Paysandu, Manaus FC, Amazonas FC, Nacional) autorização para usar fotos de divulgação com crédito; guardar as respostas
 - [ ] **(você)** Enviar para preencher nas páginas: e-mail de contato, WhatsApp comercial (opcional), nome/razão social e CPF/CNPJ do responsável
+- [ ] **(você)** Confirmar que a conta do Netlify está no seu nome (hoje aparece "Luan Almeida")
+- [ ] **(você)** Netlify → Billing: ligar recarga automática de créditos com limite mensal
+- [ ] **(você)** Criar o Cloudflare Web Analytics e enviar o token (medir audiência desde o 1º dia)
+- [ ] **(você)** Decidir: Mercado da Bola (só oficial?) e destaque do jogo no carrossel
 
 ## 22 a 28/12 — dados de 2027
 - [ ] **(você)** Assinar o plano pago da API-Football (perto de 26/12)
@@ -16,6 +20,9 @@ Marque `[x]` ao concluir. Itens com **(você)** dependem do editor; o resto, do 
 - [ ] Conferir se a Supercopa Grão-Pará (1ª rodada do Parazão) entra na tabela do jeito certo
 - [ ] Revisar nomes e grupos no painel (aba Correções de dados) para 2027
 - [ ] **(você)** Escrever as matérias de pré-temporada (prévia do Parazão e do Barezão)
+- [ ] Testar no Netlify, com jogo real: página do jogo, card (/card/…png) e botão do WhatsApp no celular
+- [ ] Conferir Copa Verde e Copa Norte na Tabela com a temporada 2027
+- [ ] **(você)** Painel → Clubes: cor do Baré (#c8102e) e do Remo; escudos que faltarem
 
 ## Dia da publicação em produção
 - [ ] Apagar as notícias de teste no painel (preview e produção usam o mesmo armazenamento)
@@ -33,6 +40,9 @@ Marque `[x]` ao concluir. Itens com **(você)** dependem do editor; o resto, do 
 - [ ] **(você)** No Giro do Norte, ocultar o que escapar do filtro
 
 ## Já resolvido no código
+- Página de cada jogo, card para WhatsApp e "onde assistir" (aba Jogos do painel)
+- Tabelas da Copa Verde e Copa Norte (mata-mata por fase)
+- Ranking CBF com bandeiras e escudos
 - Prévias (`ajustes--…`) bloqueiam o Google pelo robots.txt; só o domínio oficial é indexado
 - Sitemap automático com páginas e notícias publicadas
 - Atualização do placar ao vivo pausa com a aba em segundo plano
