@@ -198,13 +198,14 @@ async function loadComps() {
     const d = await get('/api/competitions');
     st.comps = d.competitions.filter(c => c.standings);
     $('league').innerHTML = st.comps.map(c => `<option value="${esc(c.id)}">${esc(ptName(c.name))}${c.uf ? ' (' + esc(c.uf) + ')' : ''}</option>`).join('');
-    // Estaduais agrupados num botão (abre uma segunda linha); nacionais direto no menu
+    // Menu enxuto: Notícias · Jogos · Tabelas (estaduais e nacionais numa segunda linha) · Clubes · Ranking
     const item = c => `<a data-l="${esc(c.id)}">${c.logo ? `<span class="cl"><img src="${esc(c.logo)}" alt="" width="16" height="16" loading="lazy"></span>` : ''}${esc(ptName(c.name))}</a>`;
     const states = st.comps.filter(c => c.kind === 'state').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), others = st.comps.filter(c => c.kind !== 'state');
-    $('nav').innerHTML = '<a class="on" href="#jogos">Jogos</a>' +
-      (states.length ? '<button type="button" class="ddb" id="ddb" aria-expanded="false" aria-controls="ddm">Estaduais <span aria-hidden="true">▾</span></button>' : '') +
-      others.map(item).join('') + '<a href="/clubes">Clubes</a><a href="/ranking">Ranking</a>';
-    $('ddmi').innerHTML = states.map(item).join('');
+    $('nav').innerHTML = '<a href="/noticias">Notícias</a><a class="on" href="#jogos">Jogos</a>' +
+      (st.comps.length ? '<button type="button" class="ddb" id="ddb" aria-expanded="false" aria-controls="ddm">Tabelas <span aria-hidden="true">▾</span></button>' : '') +
+      '<a href="/clubes">Clubes</a><a href="/ranking">Ranking</a>';
+    $('ddmi').innerHTML = (states.length ? `<span class="ddg">Estaduais</span>${states.map(item).join('')}` : '') +
+      (others.length ? `<span class="ddg">Nacionais</span>${others.map(item).join('')}` : '');
     st.league = st.comps[0]?.id ?? null;
   } catch (e) {
     $('stand').innerHTML = `<p class="empty err">${esc(errText(e))}</p>`;
