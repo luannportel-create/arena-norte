@@ -82,7 +82,7 @@ function linker(siteClubs) {
 }
 
 // Bandeiras dos estados (arquivos em /bandeiras). Sem o arquivo, aparece a sigla do estado.
-const FLAGS = {};
+const FLAGS = { PA: '/bandeiras/pa.png', AM: '/bandeiras/am.png', AP: '/bandeiras/ap.png', RO: '/bandeiras/ro.png' };
 const flag = uf => FLAGS[uf] ? `<img class="rkf" src="${FLAGS[uf]}" alt="" width="30" height="21" loading="lazy">` : `<span class="rkf uf">${esc(uf)}</span>`;
 
 export function rankingHtml(r, origin, siteClubs = []) {
