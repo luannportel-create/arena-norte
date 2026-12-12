@@ -53,6 +53,9 @@ const st = { comps: [], date: todayStr(), filter: 'Todos', league: null, groups:
 const logo = (src, alt = '') => src ? `<img class="lg" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" width="18" height="18">` : '';
 
 const slug = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'noticia';
+// "1st Phase - 2" → "1ª fase · rodada 2"; "Quarter-finals" → "Quartas de final"
+const RPT = { 'quarter-finals': 'Quartas de final', 'quarter-final': 'Quartas de final', 'semi-finals': 'Semifinal', 'semi-final': 'Semifinal', 'finals': 'Final', 'final': 'Final', 'round of 16': 'Oitavas de final', 'regular season': 'Fase de grupos' };
+const ptRound = r => String(r || '').split(' - ').map((x, i) => /^\d+$/.test(x.trim()) && i ? 'rodada ' + x.trim() : RPT[x.trim().toLowerCase()] || ptGroup(x.trim())).join(' · ');
 function status(g) {
   if (LIVE.has(g.status)) return { t: g.status === 'HT' ? 'Intervalo' : (g.elapsed != null ? g.elapsed + "'" : 'Ao vivo'), live: true };
   if (DONE.has(g.status)) return { t: g.status === 'PEN' ? 'Pên.' : 'Enc.' };
@@ -77,7 +80,7 @@ function renderGames() {
   if (!names.includes(st.filter)) st.filter = 'Todos';
   $('filt').innerHTML = groups.length > 1 ? names.map(n => `<button class="fbtn" aria-pressed="${n === st.filter}" data-c="${esc(n)}">${logo(groups.find(g => g.comp.name === n)?.comp.logo)}${esc(ptName(n))}</button>`).join('') : '';
   const shown = groups.filter(g => st.filter === 'Todos' || g.comp.name === st.filter);
-  $('games').innerHTML = shown.length ? shown.map(gr => `<div class="comp">${logo(gr.comp.logo)}${esc(ptName(gr.comp.name))}${gr.comp.uf ? ' · ' + esc(gr.comp.uf) : ''}<span>${esc(gr.games[0]?.round || '')}</span></div>` +
+  $('games').innerHTML = shown.length ? shown.map(gr => `<div class="comp">${logo(gr.comp.logo)}${esc(ptName(gr.comp.name))}<span>${esc(ptRound(gr.games[0]?.round))}</span></div>` +
     gr.games.map(g => {
       const s = status(g);
       const href = `/jogo/${st.date}/${slug(g.home.name)}-x-${slug(g.away.name)}-${g.id}`;

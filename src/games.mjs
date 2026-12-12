@@ -98,7 +98,7 @@ export function gameHtml(d, origin) {
   const when = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, g.ts);
   const hour = fmt({ hour: '2-digit', minute: '2-digit' }, g.ts);
   const scoreTxt = s.done || s.live ? `${g.goals.home ?? 0} x ${g.goals.away ?? 0}` : '';
-  const title = `${scoreTxt ? `${g.home.name} ${scoreTxt} ${g.away.name}` : name}: ${s.done ? 'resultado' : s.live ? 'ao vivo' : 'onde assistir, horário e escalação'} | ${pt(comp.name)} | Arena Norte`;
+  const title = `${scoreTxt ? `${g.home.name} ${scoreTxt} ${g.away.name}` : name}: ${s.done ? 'resultado' : s.live ? 'ao vivo' : 'onde assistir e horário'} | ${pt(comp.name)} | Arena Norte`;
   const desc = s.done ? `Resultado de ${name} pelo ${pt(comp.name)}${g.round ? ` (${roundPt(g.round)})` : ''}, ${when}.`
     : `${name} pelo ${pt(comp.name)}: ${when}, às ${hour} (horário de Manaus)${g.venue ? `, no ${g.venue}` : ''}. ${g.tv ? `Onde assistir: ${g.tv}.` : 'Veja onde assistir.'}`;
   const team = (t, side) => {
@@ -133,7 +133,7 @@ ${tvRow}
 <button type="button" data-url="${esc(url)}" onclick="navigator.clipboard&amp;&amp;navigator.clipboard.writeText(this.dataset.url).then(()=>{this.textContent='Link copiado'})">Copiar link</button></div>
 </section>
 ${rel}
-</div><aside class="cside"><section class="cb"><h2 class="hd">Mais</h2><p><a class="more" href="/#tabela">Tabela do ${esc(pt(comp.name))} →</a></p><p><a class="more" href="/#jogos">Todos os jogos do dia →</a></p>${clubLinks}</section></aside></div>
+</div><aside class="cside"><section class="cb"><h2 class="hd">Mais</h2><p><a class="more" href="/#tabela">Tabela: ${esc(pt(comp.name))} →</a></p><p><a class="more" href="/#jogos">Todos os jogos do dia →</a></p>${clubLinks}</section></aside></div>
 <p><a class="back" href="/">← Placar e tabelas</a></p>
 </main>
 <script>
