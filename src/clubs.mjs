@@ -65,7 +65,7 @@ const STATIC_CREST = {
   TO: { interporto: '/escudos/interporto.png' },
 };
 const flat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const staticCrest = (uf, ...names) => {
+export const staticCrest = (uf, ...names) => {
   const m = STATIC_CREST[uf] || {};
   for (const n of names.map(flat).filter(Boolean)) for (const k in m) if (n.startsWith(k)) return m[k];
   return '';

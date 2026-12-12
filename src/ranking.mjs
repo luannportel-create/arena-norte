@@ -1,7 +1,7 @@
 // Ranking CBF do Norte: clubes e federações dos 7 estados, a partir da publicação oficial da CBF.
 // O editor cola as linhas do documento no painel; nada é inventado nem buscado automaticamente.
 import { pageHtml, esc } from './news.mjs';
-import { CLUB_UFS, UF_NAME } from './clubs.mjs';
+import { CLUB_UFS, UF_NAME, staticCrest } from './clubs.mjs';
 import SEED from './ranking-seed.mjs';
 
 const KEY = 'ranking';
@@ -75,7 +75,8 @@ function linker(siteClubs) {
   return (name, uf) => {
     const n = norm(name);
     const hit = siteClubs.find(c => c.uf === uf && norm(c.name) === n) || siteClubs.find(c => c.uf === uf && (norm(c.name).startsWith(n + ' ') || n.startsWith(norm(c.name) + ' ')));
-    const logo = hit && /^(https:\/\/|\/(img|escudos)\/)/.test(hit.logo || '') ? hit.logo : '';
+    // escudo do clube do site; sem ele, o escudo que vem com o site (clube fora da lista da API)
+    const logo = hit && /^(https:\/\/|\/(img|escudos)\/)/.test(hit.logo || '') ? hit.logo : staticCrest(uf, name);
     const crest = logo ? `<img class="rkc" src="${esc(logo)}" alt="" width="22" height="22" loading="lazy">` : '<span class="rkc"></span>';
     return hit ? `<a class="rkn" href="/clube/${encodeURIComponent(hit.slug)}">${crest}${esc(name)}</a>` : `<span class="rkn">${crest}${esc(name)}</span>`;
   };
