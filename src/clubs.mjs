@@ -56,8 +56,20 @@ export function readable(color, bg) {
 }
 
 // Escudos em alta qualidade que vêm com o site (o editor pode trocar no painel)
-const STATIC_CREST = { 'PA:remo': '/escudos/remo.png', 'RR:bare': '/escudos/bare.png' };
-const crestKey = (uf, name) => `${uf}:${String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()}`;
+// Chave: estado + começo do nome, só letras e números (vale para "Princesa Solimões" e "Princesa do Solimões")
+const STATIC_CREST = {
+  PA: { remo: '/escudos/remo.png' },
+  RR: { bare: '/escudos/bare.png' },
+  AM: { princesa: '/escudos/princesa.png' },
+  RO: { guapore: '/escudos/guapore.png', realariquemes: '/escudos/real-ariquemes.png' },
+  TO: { interporto: '/escudos/interporto.png' },
+};
+const flat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const staticCrest = (uf, ...names) => {
+  const m = STATIC_CREST[uf] || {};
+  for (const n of names.map(flat).filter(Boolean)) for (const k in m) if (n.startsWith(k)) return m[k];
+  return '';
+};
 export const okLogo = l => /^(https:\/\/|\/(img|escudos)\/)/.test(String(l || ''));
 
 // Cor de fundo (texto branco por cima) e escudo do clube para capas e cartões
@@ -118,7 +130,7 @@ export function createClubs({ store, core, news, feeds, now = () => Date.now(), 
       const d = defaultAliases(t.apiName);
       return {
         id: t.id, slug: r.slug, name: t.name || t.apiName, apiName: t.apiName, uf: c.uf, apiLogo: t.logo, crest: r.crest || '',
-        logo: r.crest ? `/img/${r.crest}.png` : STATIC_CREST[crestKey(c.uf, t.apiName)] || t.logo,
+        logo: r.crest ? `/img/${r.crest}.png` : staticCrest(c.uf, t.apiName, t.name) || t.logo,
         league: c.id, leagueName: c.name, leagueLogo: c.logo || '', hidden: !!r.hidden, color: r.color || '',
         strong: r.strong || d.strong, weak: r.weak || d.weak, custom: !!(r.strong || r.weak), manual: !!manual,
       };
