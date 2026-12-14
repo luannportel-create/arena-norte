@@ -207,8 +207,11 @@ ${name(g.home.name, cx - col)}${name(g.away.name, cx + col)}
 ${center}
 ${infoSvg}
 <rect y="${foot - (sq ? 44 : 30)}" width="${W}" height="${H - foot + (sq ? 44 : 30)}" fill="#064e43"/>
-<g transform="translate(${cx - (sq ? 150 : 118)} ${foot - (sq ? 24 : 15)}) scale(${sq ? 0.36 : 0.28})"><path fill="#fff" d="${MAP}"/></g>
-<text x="${cx - (sq ? 88 : 70)}" y="${foot + (sq ? 16 : 11)}" font-family="Barlow Condensed" font-weight="700" font-size="${sq ? 46 : 36}" fill="#fff">ARENA <tspan fill="#f28c28">NORTE</tspan></text>
+${(() => { // marca: quadro branco com contorno laranja + "arenanorte"
+  const fs = sq ? 44 : 34, tw = sq ? 64 : 50, th = tw * 115.1 / 166.4, total = tw + 12 + fs * 5.25, x0 = cx - total / 2;
+  return `<svg x="${x0}" y="${foot - th / 2 - fs * 0.04}" width="${tw}" height="${th}" viewBox="-10 -10 166.4 115.1"><rect x="-8" y="-8" width="162.4" height="111.1" rx="18" fill="#fff" stroke="#ff6a13" stroke-width="5"/><path fill="#064e43" d="${MAP}"/></svg>
+<text x="${x0 + tw + 12}" y="${foot + fs * 0.33}" font-family="Figtree" font-weight="900" font-size="${fs}" letter-spacing="${-fs * 0.035}" fill="#fff">arena<tspan fill="#ff6a13">norte</tspan></text>`;
+})()}
 <text x="${W - (sq ? 40 : 30)}" y="${foot + (sq ? 14 : 10)}" text-anchor="end" font-family="Barlow Condensed" font-weight="500" font-size="${sq ? 28 : 22}" fill="rgba(255,255,255,.7)">${x(site)}</text>
 </svg>`;
 }
@@ -219,7 +222,7 @@ export function createRenderer(load) {
   return async function render(svg) {
     const mod = await import('@resvg/resvg-wasm');
     if (!ready) ready = (async () => {
-      const [wasm, ...fonts] = await Promise.all(['/r/resvg.wasm', '/r/BarlowCondensed-Bold.ttf', '/r/BarlowCondensed-SemiBold.ttf', '/r/BarlowCondensed-Medium.ttf'].map(load));
+      const [wasm, ...fonts] = await Promise.all(['/r/resvg.wasm', '/r/BarlowCondensed-Bold.ttf', '/r/BarlowCondensed-SemiBold.ttf', '/r/BarlowCondensed-Medium.ttf', '/r/Figtree-Black.ttf'].map(load));
       await mod.initWasm(wasm);
       return fonts.map(f => new Uint8Array(f));
     })().catch(e => { ready = null; throw e; });

@@ -6,10 +6,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system
 a{color:inherit;text-decoration:none}
 .w{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
 .hd{font-family:Figtree,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.12}
-.logo.hd{font-family:"Barlow Condensed",Figtree,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05}
+.logo.hd{font-family:Figtree,sans-serif;font-weight:900;letter-spacing:-.035em;line-height:1.05}
 header{background:var(--g);color:#fff;position:sticky;top:0;z-index:5}
 .top{display:flex;align-items:center;gap:16px;height:58px}
-.logo{display:flex;align-items:center;gap:10px;font-size:28px;white-space:nowrap}
+.logo{display:flex;align-items:center;gap:10px;font-size:29px;white-space:nowrap}
 .logo b{color:var(--o)}
 .upd{margin-left:auto;font-size:13px;color:#cfe2dc;text-align:right}
 nav.cats{background:#043a32;overflow-x:auto;scrollbar-width:none}
